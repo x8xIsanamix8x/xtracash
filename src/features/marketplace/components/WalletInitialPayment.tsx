@@ -63,6 +63,7 @@ export function WalletInstructions({ wallet }: Readonly<{ wallet: WalletOffer }>
       <Typography role="status" aria-live="polite" sx={{ mt: 0.8, minHeight: 18, color: copyError ? "error.main" : "#0B7A4B", fontSize: "0.82rem" }}>
         {copyError ? "No se pudieron copiar los datos. Puedes seleccionarlos y copiarlos manualmente." : copied ? "Copiado." : ""}
       </Typography>
+      <Button fullWidth startIcon={copied === "all" ? <CheckRounded /> : <ContentCopyRounded />} onClick={() => void copy("all", rows.map((row) => `${row.label}: ${row.shown}`).join("\n"))} sx={{ mt: 0.5, minHeight: 46, borderRadius: "12px", bgcolor: "#F8F8FA", color: blue, fontWeight: 700, textTransform: "none" }}>{copied === "all" ? "Datos copiados" : "Copiar todos los datos"}</Button>
     </Box>
     <Stack direction="row" sx={{ gap: 1, p: 1.4, borderRadius: "16px", bgcolor: "#FFF4E0", border: "1px solid #F3D9A6", alignItems: "flex-start" }}>
       <WarningAmberRounded sx={{ color: "#7A4800", fontSize: 20, mt: 0.2 }} />
@@ -153,8 +154,8 @@ export function WalletReportForm({ wallet, today, disabled, renderSubmit }: Read
         {receipt ? <Stack direction="row" sx={{ gap: 1, alignItems: "center", p: 1.2, borderRadius: "12px", bgcolor: surface }}>
           <AttachFileRounded sx={{ color: "text.secondary" }} />
           <Box sx={{ minWidth: 0, flex: 1 }}><Typography sx={{ fontWeight: 700, fontSize: "0.9rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{receipt.name}</Typography><Typography sx={{ color: "text.secondary", fontSize: "0.78rem" }}>{size(receipt.size)}</Typography></Box>
-          <IconButton aria-label="Quitar la captura" disabled={disabled} onClick={() => setReceipt(null)} sx={{ width: 44, height: 44 }}><CloseRounded /></IconButton>
-        </Stack> : <Button fullWidth variant="outlined" startIcon={<AttachFileRounded />} disabled={disabled} aria-describedby="wallet-captura-ayuda" onClick={() => input.current?.click()} sx={{ minHeight: 46, borderRadius: "12px", borderColor: blue, color: blue, fontWeight: 700, textTransform: "none" }}>Adjuntar captura</Button>}
+          <IconButton aria-label="Quitar la captura" disabled={disabled} onClick={() => { setReceipt(null); window.setTimeout(() => document.getElementById("wallet-adjuntar")?.focus(), 0); }} sx={{ width: 44, height: 44 }}><CloseRounded /></IconButton>
+        </Stack> : <Button id="wallet-adjuntar" fullWidth variant="outlined" startIcon={<AttachFileRounded />} disabled={disabled} aria-describedby="wallet-captura-ayuda" onClick={() => input.current?.click()} sx={{ minHeight: 46, borderRadius: "12px", borderColor: blue, color: blue, fontWeight: 700, textTransform: "none" }}>Adjuntar captura</Button>}
         {receiptError && <Typography role="alert" sx={{ mt: 0.75, color: "error.main", fontSize: "0.82rem" }}>{receiptError}</Typography>}
       </Box>
     </Stack>
