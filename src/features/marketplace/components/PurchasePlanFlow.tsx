@@ -6,9 +6,10 @@ import { AccountBalanceWalletRounded, CheckCircleRounded, CheckRounded, CloseRou
 import { Alert, Box, Button, ButtonBase, Checkbox, Collapse, Dialog, FormControlLabel, IconButton, MenuItem, Slider, Slide, Stack, TextField, Typography } from "@mui/material";
 import type { TransitionProps } from "@mui/material/transitions";
 import { forwardRef } from "react";
-import { createPurchase, getMarketplaceHours, getMarketplaceLimit, getMarketplacePaymentData, getProductPlan, getPurchases, getPurchase, getPurchaseContract, payC2p, reportInitialPayment, requestC2pOtp, signPurchase, MarketplaceServiceError } from "../services/marketplace";
+import { createPurchase, getMarketplaceHours, getMarketplaceLimit, getMarketplacePaymentData, getProductPlan, getPurchases, getPurchase, getPurchaseContract, payC2p, reportInitialPayment, reportInitialPaymentWallet, requestC2pOtp, signPurchase, MarketplaceServiceError } from "../services/marketplace";
+import { WalletAmount, WalletInstructions, WalletReportForm } from "./WalletInitialPayment";
 import { createCopyAllText, createInstructionRows } from "../../installments/paymentInstructions";
-import { cleanPayerDocumentNumber, getMarketplacePaymentMethods, hasInitialPaymentDestination, isValidC2pOtp, isValidInitialPayment, parseC2pOtpResponse, parsePurchaseDestination, payerDocumentId, PAYER_DOCUMENT_TYPES, type MarketplacePaymentMethod, type PayerDocumentType } from "../paymentPresentation";
+import { cleanPayerDocumentNumber, getMarketplacePaymentMethods, hasInitialPaymentDestination, isValidC2pOtp, isValidInitialPayment, parseC2pOtpResponse, parsePurchaseDestination, parseWalletOffer, payerDocumentId, PAYER_DOCUMENT_TYPES, type MarketplacePaymentMethod, type PayerDocumentType } from "../paymentPresentation";
 import { MarketplaceProductImage } from "./MarketplaceProductImage";
 import { getSourceBanks } from "../../installments/services/installments";
 import type { SourceBank } from "../../installments/types";
@@ -84,7 +85,7 @@ function EstimatedPaymentTimeline({ items }: Readonly<{ items: AnyRecord[] }>) {
 }
 function venezuelaDate() { const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Caracas", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()); const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ""; return `${value("year")}-${value("month")}-${value("day")}`; }
 function errorCode(error: unknown) { return error instanceof MarketplaceServiceError ? String(get(error.body, "diagnostic").code ?? get(error.body, "code") ?? "") : ""; }
-function formatError(error: unknown) { if (error instanceof Error && error.message === "c2p_otp_not_requested") return "El banco no confirmó la solicitud de OTP. Verifica los datos e inténtalo nuevamente."; if (error instanceof Error && error.message === "purchase_product_mismatch") return "Esta compra no corresponde al producto seleccionado. Vuelve a Mis compras para abrirla desde allí."; if (error instanceof MarketplaceServiceError) { const code = errorCode(error); if (code === "C2P_RECHAZADO") return "El banco rechazó el cobro C2P. No se realizó el pago; revisa los datos o solicita un nuevo OTP."; if (code === "C2P_OTP_FALLIDO") return "El banco no pudo generar el OTP. Puedes volver a solicitarlo."; if (code === "COMPRA_ABIERTA") return "Ya tienes una compra abierta. Estamos recuperando su estado."; if (code === "MONTO_NO_CUADRA") return "El monto del plan cambió. Actualiza el plan antes de continuar."; if (code === "FUERA_DE_HORARIO") return "El pago inicial solo se puede reportar dentro del horario de atención."; if (code === "COMPRA_VENCIDA") return "Esta compra venció. Actualiza su estado para ver las opciones disponibles."; if (code === "REFERENCIA_USADA") return "Esta referencia ya fue reportada. Verifica el estado de la compra antes de volver a intentar."; if (code === "CUPO_NO_DISPONIBLE" || code === "CUPO_INSUFICIENTE") return "El cupo cambió y ya no permite continuar con esta compra."; if (error.status === 403) return "Esta operación no está habilitada en este momento."; if (error.status === 409) return "La operación no puede continuar con el estado actual."; } return "No pudimos completar la operación. Revisa tu conexión e inténtalo nuevamente."; }
+function formatError(error: unknown) { if (error instanceof Error && error.message === "c2p_otp_not_requested") return "El banco no confirmó la solicitud de OTP. Verifica los datos e inténtalo nuevamente."; if (error instanceof Error && error.message === "purchase_product_mismatch") return "Esta compra no corresponde al producto seleccionado. Vuelve a Mis compras para abrirla desde allí."; if (error instanceof MarketplaceServiceError) { const code = errorCode(error); if (code === "C2P_RECHAZADO") return "El banco rechazó el cobro C2P. No se realizó el pago; revisa los datos o solicita un nuevo OTP."; if (code === "C2P_OTP_FALLIDO") return "El banco no pudo generar el OTP. Puedes volver a solicitarlo."; if (code === "COMPRA_ABIERTA") return "Ya tienes una compra abierta. Estamos recuperando su estado."; if (code === "MONTO_NO_CUADRA") return "El monto del plan cambió. Actualiza el plan antes de continuar."; if (code === "FUERA_DE_HORARIO") return "El pago inicial solo se puede reportar dentro del horario de atención."; if (code === "COMPRA_VENCIDA") return "Esta compra venció. Actualiza su estado para ver las opciones disponibles."; if (code === "REFERENCIA_USADA") return "Esta referencia ya fue reportada. Verifica el estado de la compra antes de volver a intentar."; if (code === "CUPO_NO_DISPONIBLE" || code === "CUPO_INSUFICIENTE") return "El cupo cambió y ya no permite continuar con esta compra."; if (code === "MONTO_NO_COINCIDE") return "El monto no coincide con el pago inicial más el IGTF. Envía el monto exacto que te mostramos."; if (code === "HASH_USADO") return "Ese hash de transacción ya fue reportado en otro pago."; if (code === "SIN_TASA_BCV") return "No hay tasa BCV registrada para la fecha de tu pago. Revisa la fecha de la operación."; if (code === "WALLET_NO_CONFIGURADA") return "Tu empresa todavía no recibe pagos con wallet."; if (code === "PAGO_WALLET_INVALIDO") return "Revisa los datos del pago con wallet: la fecha no puede ser futura y el correo debe ser válido."; if (code === "CAPTURA_INVALIDA") return "La captura no es un archivo válido. Adjunta un JPG, PNG o PDF."; if (error.status === 403) return "Esta operación no está habilitada en este momento."; if (error.status === 409) return "La operación no puede continuar con el estado actual."; } return "No pudimos completar la operación. Revisa tu conexión e inténtalo nuevamente."; }
 function setAttemptedC2p(id: string, attempted: boolean) { try { const key = `marketplace:c2p-attempt:${id}`; if (attempted) localStorage.setItem(key, "1"); else localStorage.removeItem(key); } catch { /* El estado del servidor sigue siendo la fuente de verdad. */ } }
 function hasAttemptedC2p(id: string) { try { return localStorage.getItem(`marketplace:c2p-attempt:${id}`) === "1"; } catch { return false; } }
 
@@ -399,6 +400,11 @@ export function PurchasePlanFlow({ productId, productName, productImageUrl, prod
     await reportInitialPayment(purchase.id, { metodo: activeMethod === "mobile" ? "PAGO_MOVIL" : "TRANSFERENCIA", bancoOrigen: bank, telefonoOrigen: phone.replace(/\D/g, ""), ...(documentId.trim() ? { documentoPagador: documentId.trim() } : {}), referencia: reference.trim(), fechaPago: date, montoBs: Number(reportedAmountBs) });
     await refreshPurchase();
   });
+  const submitWallet = (report: Record<string, unknown> | null) => withBusy(async () => {
+    if (!purchase?.id || !report) return;
+    await reportInitialPaymentWallet(purchase.id, report);
+    await refreshPurchase();
+  });
   const sendOtp = () => withBusy(async () => {
     if (!purchase?.id) throw new Error("purchase_missing");
     const response = await requestC2pOtp(purchase.id, { bancoOrigen: bank, telefonoOrigen: phone.replace(/\D/g, ""), ...(documentId.trim() ? { documentoPagador: documentId.trim() } : {}) });
@@ -449,7 +455,9 @@ export function PurchasePlanFlow({ productId, productName, productImageUrl, prod
   const documentValid = !documentId || /^[VEPJGCvepjgc]-?[0-9]{1,9}$/.test(documentId);
   const bankValid = sourceBanks.some((sourceBank) => sourceBank.code === bank);
   const purchaseDestination = purchase ? parsePurchaseDestination(purchase.pagarA) : null;
-  const availableMethods = getMarketplacePaymentMethods();
+  // 86e3pyza5: la wallet USDT solo si la empresa la recibe (la compra trae `pagarConWallet`).
+  const walletOffer = purchase ? parseWalletOffer(purchase.pagarConWallet) : null;
+  const availableMethods = getMarketplacePaymentMethods(Boolean(walletOffer));
   const backToStatus = <Button disabled={busy} onClick={() => setStage("status")}>Volver al estado de compra</Button>;
   const activeMethod: MarketplacePaymentMethod = method && availableMethods.includes(method) ? method : availableMethods[0] ?? "mobile";
   return <>
@@ -531,10 +539,15 @@ export function PurchasePlanFlow({ productId, productName, productImageUrl, prod
           <Box sx={{ p: 1.5, borderRadius: "20px", bgcolor: "white", border: "1px solid #D9D9E1" }}>
             <TextField select fullWidth label="Tipo de pago" value={method} onChange={(event) => setMethod(event.target.value as MarketplacePaymentMethod)}>
               <MenuItem value="" disabled>Seleccionar tipo de pago</MenuItem>
-              <MenuItem value="mobile">Pago móvil</MenuItem><MenuItem value="transfer">Transferencia</MenuItem><MenuItem value="c2p">C2P</MenuItem>
+              <MenuItem value="mobile">Pago móvil</MenuItem><MenuItem value="transfer">Transferencia</MenuItem><MenuItem value="c2p">C2P</MenuItem>{walletOffer && <MenuItem value="wallet">Wallet USDT</MenuItem>}
             </TextField>
           </Box>
-          {method && <>
+          {method && activeMethod === "wallet" && walletOffer && <>
+            <WalletAmount wallet={walletOffer} />
+            <WalletInstructions wallet={walletOffer} />
+            <Primary disabled={busy || !paymentEnabled} onClick={() => setStage("report")} secondary={backToStatus}>Listo - Ya pagué</Primary>
+          </>}
+          {method && activeMethod !== "wallet" && <>
           {activeMethod !== "c2p" && hasInitialPaymentDestination(purchaseDestination, activeMethod) && <InitialPaymentInstructions destination={purchaseDestination!} amountBs={String(initialBs ?? "0")} method={activeMethod} />}
           {activeMethod !== "c2p" && !hasInitialPaymentDestination(purchaseDestination, activeMethod) && <Alert severity="warning">No recibimos todos los datos de destino para este método. Verifica la configuración bancaria de la empresa o inténtalo más tarde.</Alert>}
           {activeMethod !== "c2p" && <Primary disabled={busy || !paymentEnabled || !hasInitialPaymentDestination(purchaseDestination, activeMethod)} onClick={() => { setReportedAmountBs(String(initialBs ?? "")); setStage("report"); }} secondary={backToStatus}>Listo - Ya pagué</Primary>}
@@ -562,8 +575,13 @@ export function PurchasePlanFlow({ productId, productName, productImageUrl, prod
         {stage === "report" && purchase && <>
           <Typography component="h3" sx={{ fontWeight: 800, fontSize: "1.25rem" }}>Pagar inicial</Typography>
           {purchase.motivoRechazo && <Alert severity="error">Pago rechazado: {purchase.motivoRechazo}. Revisa los datos antes de volver a reportarlo.</Alert>}
-          <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: blue, color: "white" }}><Typography>Monto congelado</Typography><Typography sx={{ fontSize: "1.5rem", fontWeight: 700 }}>{fmt(initialBs, "Bs.")}</Typography></Box>
-          {activeMethod !== "c2p" && <>
+          {activeMethod === "wallet" && walletOffer ? <>
+            <WalletAmount wallet={walletOffer} />
+            <Button onClick={() => setStage("payment")} sx={{ alignSelf: "flex-start" }}>Volver a instrucciones</Button>
+            {!paymentEnabled && <OffHoursNotice isOpen={horarioOpen} nextOpening={hours?.proximaApertura} />}
+            <WalletReportForm wallet={walletOffer} today={venezuelaDate()} disabled={busy} renderSubmit={(validate) => <Primary disabled={busy || !paymentEnabled} onClick={() => void submitWallet(validate())}>Enviar reporte de inicial</Primary>} />
+          </> : <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: blue, color: "white" }}><Typography>Monto congelado</Typography><Typography sx={{ fontSize: "1.5rem", fontWeight: 700 }}>{fmt(initialBs, "Bs.")}</Typography></Box>}
+          {activeMethod !== "c2p" && activeMethod !== "wallet" && <>
             <Button onClick={() => setStage("payment")} sx={{ alignSelf: "flex-start" }}>Volver a instrucciones</Button>
             {!paymentEnabled && <OffHoursNotice isOpen={horarioOpen} nextOpening={hours?.proximaApertura} />}
             <PaymentCard testId="report-card">
@@ -592,8 +610,8 @@ export function PurchasePlanFlow({ productId, productName, productImageUrl, prod
         {stage === "status" && purchase && !signaturePendingConfirmation && <>
           <Box sx={{ p: 2.5, borderRadius: "20px", bgcolor: "white", textAlign: "center", border: "1px solid #D9D9E1" }}>
             {purchase.etapa === "ESPERANDO_FIRMAS" ? <CheckCircleRounded sx={{ color: "#06D986", fontSize: 62 }} /> : <AccountBalanceWalletRounded sx={{ color: blue, fontSize: 42 }} />}
-            <Typography component="h3" sx={{ mt: 0.5, fontSize: "1.25rem", fontWeight: 800 }}>{purchase.etapa === "VALIDANDO_PAGO" ? String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "TRANSFERENCIA" ? "Pago pendiente de aprobación" : String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "PAGO_MOVIL" ? "Pago móvil en revisión" : String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "C2P" ? "Verificando pago C2P" : "Verificando pago" : purchase.etapa === "PAGAR_CUOTAS" ? "Compra confirmada" : purchase.etapa === "VENCIDA" ? "Compra vencida" : purchase.etapa === "ESPERANDO_FIRMAS" ? "¡Pago inicial aprobado!" : purchase.motivoRechazo ? "Pago rechazado" : purchase.estado ?? "Estado de compra"}</Typography>
-            <Typography sx={{ mt: 0.5 }}>{purchase.motivoRechazo ?? (purchase.etapa === "ESPERANDO_FIRMAS" ? "Tu pago fue validado correctamente. Revisa y firma el contrato para activar el financiamiento." : purchase.etapa === "VALIDANDO_PAGO" && String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "TRANSFERENCIA" ? "La transferencia debe ser revisada y aprobada por la empresa." : purchase.etapa === "VALIDANDO_PAGO" && String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "PAGO_MOVIL" ? "El pago móvil no pudo confirmarse automáticamente y será revisado. Actualiza para consultar el resultado." : purchase.etapa === "VALIDANDO_PAGO" ? "Estamos confirmando el resultado con el banco. Actualiza el estado para consultar el resultado; no repitas un cobro C2P." : `Etapa: ${purchase.etapa ?? "No disponible"}`)}</Typography>
+            <Typography component="h3" sx={{ mt: 0.5, fontSize: "1.25rem", fontWeight: 800 }}>{purchase.etapa === "VALIDANDO_PAGO" ? String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "TRANSFERENCIA" ? "Pago pendiente de aprobación" : String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "PAGO_MOVIL" ? "Pago móvil en revisión" : String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "C2P" ? "Verificando pago C2P" : String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "WALLET_USDT" ? "Pago con wallet en revisión" : "Verificando pago" : purchase.etapa === "PAGAR_CUOTAS" ? "Compra confirmada" : purchase.etapa === "VENCIDA" ? "Compra vencida" : purchase.etapa === "ESPERANDO_FIRMAS" ? "¡Pago inicial aprobado!" : purchase.motivoRechazo ? "Pago rechazado" : purchase.estado ?? "Estado de compra"}</Typography>
+            <Typography sx={{ mt: 0.5 }}>{purchase.motivoRechazo ?? (purchase.etapa === "ESPERANDO_FIRMAS" ? "Tu pago fue validado correctamente. Revisa y firma el contrato para activar el financiamiento." : purchase.etapa === "VALIDANDO_PAGO" && String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "TRANSFERENCIA" ? "La transferencia debe ser revisada y aprobada por la empresa." : purchase.etapa === "VALIDANDO_PAGO" && String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "PAGO_MOVIL" ? "El pago móvil no pudo confirmarse automáticamente y será revisado. Actualiza para consultar el resultado." : purchase.etapa === "VALIDANDO_PAGO" && String(get(get(purchase, "pago"), "metodo")).toUpperCase() === "WALLET_USDT" ? "La empresa revisa tu envío de USDT. Te avisaremos cuando quede aprobado." : purchase.etapa === "VALIDANDO_PAGO" ? "Estamos confirmando el resultado con el banco. Actualiza el estado para consultar el resultado; no repitas un cobro C2P." : `Etapa: ${purchase.etapa ?? "No disponible"}`)}</Typography>
           </Box>
           {purchase.etapa === "ESPERANDO_FIRMAS" && !signaturePendingConfirmation && <>
             <Box sx={{ p: 1.6, borderRadius: "16px", bgcolor: "white", border: "1px solid #D9D9E1" }}>

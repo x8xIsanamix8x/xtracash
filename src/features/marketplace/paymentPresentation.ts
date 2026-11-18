@@ -1,6 +1,64 @@
 import type { PaymentDestination, SourceBank } from "../installments/types";
 
-export type MarketplacePaymentMethod = "mobile" | "transfer" | "c2p";
+export type MarketplacePaymentMethod = "mobile" | "transfer" | "c2p" | "wallet";
+
+/**
+ * 86e3pyza5: pagar la inicial con wallet digital USDT. La wallet de cobro de la empresa y el monto con el IGTF
+ * (1 USDT = 1 USD); `correoRegistro` precarga el correo del formulario.
+ */
+export type WalletOffer = Readonly<{
+  address: string;
+  network: string;
+  provider: string;
+  amountUsd: string;
+  igtfPercent: string;
+  igtfUsd: string;
+  totalUsdt: string;
+  registeredEmail: string;
+}>;
+
+const DECIMAL = /^\d+(?:\.\d{1,2})?$/;
+
+/** `pagarConWallet` de la compra, validado; null si la empresa no recibe pagos con wallet. */
+export function parseWalletOffer(value: unknown): WalletOffer | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const address = text(raw.direccion);
+  const network = text(raw.red);
+  const total = text(raw.totalUsdt);
+  if (!address || !network || !total || !DECIMAL.test(total)) return null;
+  return {
+    address,
+    network,
+    provider: text(raw.proveedor) ?? "CRIXTO",
+    amountUsd: text(raw.montoUsd) ?? "",
+    igtfPercent: text(raw.igtfPorcentaje) ?? "",
+    igtfUsd: text(raw.igtfUsd) ?? "",
+    totalUsdt: total,
+    registeredEmail: text(raw.correoRegistro) ?? "",
+  };
+}
+
+export const WALLET_RECEIPT_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const;
+export const WALLET_RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Lo que el cliente informa de su pago con wallet, campo por campo; vacío si está bien. */
+export function walletReportErrors(value: Readonly<{ wallet: string; email: string; hash: string; date: string; amountUsdt: string }>, today: string) {
+  return {
+    wallet: !value.wallet.trim() ? "Ingresa la wallet desde la que pagaste." : /\s/.test(value.wallet.trim()) ? "La wallet no lleva espacios." : "",
+    email: !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.email.trim()) ? "Ingresa un correo válido." : "",
+    hash: !value.hash.trim() ? "Ingresa el hash de la transacción." : /\s/.test(value.hash.trim()) ? "El hash no lleva espacios." : "",
+    date: !/^\d{4}-\d{2}-\d{2}$/.test(value.date) ? "Ingresa la fecha de la operación." : value.date > today ? "La fecha no puede ser futura." : "",
+    amountUsdt: !DECIMAL.test(value.amountUsdt) || Number(value.amountUsdt) <= 0 ? "Ingresa el monto que enviaste." : "",
+  };
+}
+
+/** La captura: JPG, PNG o PDF de hasta 5 MB; vacío si sirve. */
+export function walletReceiptError(file: Readonly<{ type: string; size: number }>): string {
+  if (!(WALLET_RECEIPT_TYPES as readonly string[]).includes(file.type)) return "La captura tiene que ser JPG, PNG o PDF.";
+  if (file.size > WALLET_RECEIPT_MAX_BYTES) return "La captura pasa de 5 MB.";
+  return "";
+}
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -35,9 +93,12 @@ export function hasInitialPaymentDestination(
   return method === "mobile" ? Boolean(destination.phone) : Boolean(destination.account);
 }
 
-/** Los tres medios forman parte del flujo; que falten instrucciones no debe ocultar el método. */
-export function getMarketplacePaymentMethods(): readonly MarketplacePaymentMethod[] {
-  return ["mobile", "transfer", "c2p"];
+/**
+ * Los tres medios en bolívares forman parte del flujo; que falten instrucciones no debe ocultar el método. La wallet
+ * USDT se ofrece solo si la empresa tiene wallet de cobro.
+ */
+export function getMarketplacePaymentMethods(walletAvailable = false): readonly MarketplacePaymentMethod[] {
+  return walletAvailable ? ["mobile", "transfer", "c2p", "wallet"] : ["mobile", "transfer", "c2p"];
 }
 
 /** Tipos de documento del pagador que el cliente elige de una lista (SPEC-05). */
