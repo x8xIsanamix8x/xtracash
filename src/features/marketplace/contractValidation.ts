@@ -41,4 +41,18 @@ function validC2pFields(value: Record<string, unknown>) {
 
 export function isC2pOtpRequest(value: unknown): boolean { return record(value) && validC2pFields(value); }
 export function isC2pChargeRequest(value: unknown): boolean { return record(value) && validC2pFields(value) && typeof value.otp === "string" && /^\d{4,8}$/.test(value.otp); }
+/** 86e3pyza5: la inicial pagada con wallet USDT. La captura (opcional) va en base64, hasta 5 MB. */
+export function isWalletInitialPaymentRequest(value: unknown): boolean {
+  if (!record(value)) return false;
+  const short = (field: unknown, max: number) => typeof field === "string" && field.trim().length > 0 && field.length <= max;
+  const receipt = value.captura;
+  const receiptValid = receipt === undefined || (record(receipt) && short(receipt.nombreArchivo, 120)
+    && typeof receipt.contenidoBase64 === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(receipt.contenidoBase64)
+    && receipt.contenidoBase64.length <= 7_000_000);
+  return short(value.walletOrigen, 120) && short(value.correo, 254) && short(value.hashTransaccion, 120)
+    && typeof value.fechaPago === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.fechaPago)
+    && typeof value.montoUsdt === "number" && Number.isFinite(value.montoUsdt) && value.montoUsdt > 0
+    && receiptValid;
+}
+
 export function isSignPurchaseRequest(value: unknown): boolean { return record(value) && value.firmado === true && Object.keys(value).length === 1; }
