@@ -40,6 +40,21 @@ export function getMarketplacePaymentMethods(): readonly MarketplacePaymentMetho
   return ["mobile", "transfer", "c2p"];
 }
 
+/** Tipos de documento del pagador que el cliente elige de una lista (SPEC-05). */
+export const PAYER_DOCUMENT_TYPES = ["V", "E", "J", "P", "G"] as const;
+export type PayerDocumentType = (typeof PAYER_DOCUMENT_TYPES)[number];
+
+/** Solo dígitos, como máximo 9: lo que el cliente escribe en el número del documento. */
+export function cleanPayerDocumentNumber(value: string): string {
+  return value.replace(/\D/g, "").slice(0, 9);
+}
+
+/** Documento que viaja al BFF (`V12345678`); vacío si no se escribió número, porque es opcional. */
+export function payerDocumentId(type: PayerDocumentType, number: string): string {
+  const digits = cleanPayerDocumentNumber(number);
+  return digits ? `${type}${digits}` : "";
+}
+
 export function isValidC2pOtp(value: string): boolean {
   return /^\d{4,8}$/.test(value);
 }
