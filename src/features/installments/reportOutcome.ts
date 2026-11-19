@@ -1,5 +1,6 @@
 import { formatShortDate } from "../home/newBusinessViewModel";
 import { formatBolivars } from "../home/presentation";
+import { formatUsdt } from "../marketplace/paymentPresentation";
 import { formatPhone } from "./paymentInstructions";
 import type { InstallmentsServiceErrorType } from "./services/installments";
 import type { InstallmentReportResult, SourceBank } from "./types";
@@ -44,6 +45,13 @@ export function getReportFailure(
         reason: "Ya tienes un pago en validación para este consumo. Espera a que el equipo lo revise.",
         canRetry: false,
         showSupport: false,
+      };
+    case "wallet_unavailable":
+      return {
+        kind: "screen",
+        reason: "Este consumo ya no recibe pagos con wallet. Puedes pagarlo en bolívares desde las instrucciones de pago.",
+        canRetry: false,
+        showSupport: true,
       };
     case "no_debt":
     case "not_found":
@@ -114,4 +122,47 @@ export function formatReportedInstallments(installments: readonly number[]): str
   const first = installments[0];
   const last = installments[installments.length - 1];
   return first === last ? `Cuota ${pad(first)}` : `Cuotas ${pad(first)} a ${pad(last)}`;
+}
+
+/**
+ * 1dfppz4ky1p: los errores del pago con wallet que se corrigen en el mismo formulario; null para los que usan la
+ * misma salida que el reporte en bolívares (`getReportFailure`).
+ */
+export function getWalletReportMessage(
+  type: InstallmentsServiceErrorType,
+  minimumUsdt: string | null,
+): string | null {
+  switch (type) {
+    case "wallet_amount_too_low":
+      return minimumUsdt
+        ? `El monto no alcanza: son al menos ${formatUsdt(minimumUsdt)} con el IGTF.`
+        : "El monto no alcanza para la opción elegida con el IGTF.";
+    case "hash_used":
+      return "Ese hash ya se informó en otro pago. Revisa el TXID de tu envío.";
+    case "rate_unavailable":
+      return "No hay tasa registrada para esa fecha. Revisa la fecha de la operación.";
+    default:
+      return null;
+  }
+}
+
+export type WalletSuccessInput = Readonly<{
+  consumptionLabel: string;
+  installmentsLabel: string;
+  walletOrigen: string;
+  hashTransaccion: string;
+  montoUsdt: number;
+  result: InstallmentReportResult;
+}>;
+
+/** El resumen del reporte con wallet: sin banco, teléfono ni referencia, que vienen nulos. */
+export function createWalletSuccessRows(input: WalletSuccessInput) {
+  return [
+    { label: "Producto", value: input.consumptionLabel },
+    { label: "Cuota reportada", value: input.installmentsLabel },
+    { label: "Wallet de origen", value: input.walletOrigen },
+    { label: "Hash (TXID)", value: input.hashTransaccion },
+    { label: "Fecha", value: formatShortDate(input.result.paymentDate) },
+    { label: "Monto enviado", value: formatUsdt(String(input.montoUsdt)) },
+  ] as const;
 }

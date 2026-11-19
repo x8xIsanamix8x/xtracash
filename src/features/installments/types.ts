@@ -64,6 +64,24 @@ export type PaymentOption = Readonly<{
   breakdown: PaymentBreakdown;
   total: Money;
   interestFree: boolean;
+  /** Solo en cuotas del marketplace con wallet de cobro: lo mínimo a pagar con wallet (deuda + IGTF). */
+  wallet?: WalletAmounts;
+}>;
+
+/** 1dfppz4ky1p: lo mínimo a pagar con wallet por una opción, en decimales con dos cifras (1 USDT = 1 USD). */
+export type WalletAmounts = Readonly<{
+  amountUsd: string;
+  igtfUsd: string;
+  totalUsdt: string;
+}>;
+
+/** A qué wallet de la empresa se pagan las cuotas del marketplace (`pagarConWallet` de Core). */
+export type WalletAccount = Readonly<{
+  address: string;
+  network: string;
+  provider: string;
+  igtfPercent: string;
+  registeredEmail: string;
 }>;
 
 export type ScheduleInstallment = Readonly<{
@@ -128,6 +146,8 @@ export type PaymentData = Readonly<{
   destination: PaymentDestination;
   quote: PaymentQuote;
   sourceBanks: readonly SourceBank[];
+  /** Solo si Core manda `pagarConWallet` (cuotas del marketplace con wallet de cobro). */
+  wallet?: WalletAccount;
 }>;
 
 export type PaymentReceipt = Readonly<{
@@ -147,6 +167,21 @@ export type CreateInstallmentReportRequest = Readonly<{
   paymentDate: string;
   bankReference: string;
   receipt?: PaymentReceipt;
+}>;
+
+/** El cuerpo de `POST /reportes-pago/wallet` de Core, sin el consumo. */
+export type CreateWalletInstallmentReportRequest = Readonly<{
+  option: PaymentOptionKind;
+  /** Solo con `CUOTAS`. */
+  installmentCount?: number;
+  pago: Readonly<{
+    walletOrigen: string;
+    correo: string;
+    hashTransaccion: string;
+    fechaPago: string;
+    montoUsdt: number;
+    captura?: Readonly<{ nombreArchivo: string; contenidoBase64: string }>;
+  }>;
 }>;
 
 export type InstallmentReportResult = Readonly<{

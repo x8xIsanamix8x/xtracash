@@ -9,6 +9,7 @@ import {
 import type {
   ConsumptionDetail,
   CreateInstallmentReportRequest,
+  CreateWalletInstallmentReportRequest,
   InstallmentReportResult,
   InstallmentsOverview,
   PaymentData,
@@ -18,6 +19,9 @@ import type {
 export type InstallmentsServiceErrorType =
   | "aborted"
   | "amount_mismatch"
+  | "hash_used"
+  | "wallet_amount_too_low"
+  | "wallet_unavailable"
   | "invalid"
   | "invalid_support"
   | "network"
@@ -35,10 +39,12 @@ export class InstallmentsServiceError extends Error {
   /** Solo con `amount_mismatch`. */
   readonly expectedAmountBs: string | null;
   readonly reportedAmountBs: string | null;
+  /** Solo con `wallet_amount_too_low`. */
+  readonly minimumUsdt: string | null;
 
   constructor(
     type: InstallmentsServiceErrorType,
-    amounts: Readonly<{ expectedAmountBs: string | null; reportedAmountBs: string | null }> = {
+    amounts: Readonly<{ expectedAmountBs: string | null; reportedAmountBs: string | null; minimumUsdt?: string }> = {
       expectedAmountBs: null,
       reportedAmountBs: null,
     },
@@ -48,11 +54,15 @@ export class InstallmentsServiceError extends Error {
     this.type = type;
     this.expectedAmountBs = amounts.expectedAmountBs;
     this.reportedAmountBs = amounts.reportedAmountBs;
+    this.minimumUsdt = amounts.minimumUsdt ?? null;
   }
 }
 
 const errorTypes = {
   amount_mismatch: "amount_mismatch",
+  hash_used: "hash_used",
+  wallet_amount_too_low: "wallet_amount_too_low",
+  wallet_unavailable: "wallet_unavailable",
   consumption_not_found: "not_found",
   invalid_payment_support: "invalid_support",
   invalid_request: "invalid",
@@ -149,6 +159,23 @@ export async function createInstallmentReport(
 ): Promise<InstallmentReportResult> {
   return parsedOrThrow(parseInstallmentReportResult(await request(
     `/api/installments/${encodeURIComponent(consumptionId)}/reports`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(report),
+    },
+    signal,
+  )));
+}
+
+/** 1dfppz4ky1p: reporte de cuotas del marketplace pagadas con wallet USDT. */
+export async function createWalletInstallmentReport(
+  consumptionId: string,
+  report: CreateWalletInstallmentReportRequest,
+  signal: AbortSignal,
+): Promise<InstallmentReportResult> {
+  return parsedOrThrow(parseInstallmentReportResult(await request(
+    `/api/installments/${encodeURIComponent(consumptionId)}/reports/wallet`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

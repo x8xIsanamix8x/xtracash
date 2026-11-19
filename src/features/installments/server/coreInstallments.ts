@@ -5,6 +5,7 @@ import { getServerCoreApiBaseUrl } from "@/config/serverCoreApi";
 import type {
   ConsumptionDetail,
   CreateInstallmentReportRequest,
+  CreateWalletInstallmentReportRequest,
   InstallmentReportResult,
   InstallmentsOverview,
   PaymentData,
@@ -190,5 +191,24 @@ export async function createInstallmentReportInCore(
 
   return parsedOrThrow(
     parseCoreReportCreated(await readOk(response, 201), Boolean(report.receipt)),
+  );
+}
+
+/** 1dfppz4ky1p: cuotas del marketplace pagadas con wallet USDT. Responde como el reporte en Bs. */
+export async function createWalletInstallmentReportInCore(
+  accessToken: string,
+  consumptionId: string,
+  report: CreateWalletInstallmentReportRequest,
+  signal: AbortSignal,
+): Promise<InstallmentReportResult> {
+  const response = await requestCore("/api/impulsate-movil/reportes-pago/wallet", {
+    accessToken,
+    method: "POST",
+    body: { consumptionId, ...report },
+    signal,
+  });
+
+  return parsedOrThrow(
+    parseCoreReportCreated(await readOk(response, 201), Boolean(report.pago.captura)),
   );
 }

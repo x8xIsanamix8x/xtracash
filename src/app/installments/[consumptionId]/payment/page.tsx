@@ -22,6 +22,7 @@ export default async function PaymentInstructionsPage(
       consumptionId={consumptionId}
       key={consumptionId}
       origin={parsePaymentOrigin(firstValue(searchParams.from))}
+      walletRequested={firstValue(searchParams.method) === "wallet"}
       requestedSelection={parsePaymentSelectionQuery(
         firstValue(searchParams.option),
         firstValue(searchParams.count),

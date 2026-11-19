@@ -4,6 +4,7 @@ import {
   isRecord,
   isUuid,
   normalizeAmount,
+  optionalMinimum,
   parseConsumptionDetail,
   parseConsumptionStatus,
   parseIcon,
@@ -11,6 +12,7 @@ import {
   parseMoney,
   parsePaymentOption,
   parseSourceBank,
+  parseWalletAccount,
 } from "../contractValidation";
 import type {
   ConsumptionDetail,
@@ -48,6 +50,8 @@ export type CoreProblem = Readonly<{
   code: string | null;
   expectedAmountBs: string | null;
   reportedAmountBs: string | null;
+  /** `montoMinimoUsdt` de `MONTO_NO_COINCIDE` (pago con wallet). */
+  minimumUsdt?: string;
 }>;
 
 function parseCoreUnpaidInstallment(value: unknown): CoreUnpaidInstallment | null {
@@ -248,6 +252,16 @@ export function parseCorePaymentData(
     return null;
   }
 
+  // 1dfppz4ky1p: solo viene en cuotas del marketplace con wallet de cobro; si no sirve, no se ofrece la wallet.
+  const pay = isRecord(consumption.pagarConWallet) ? consumption.pagarConWallet : null;
+  const wallet = hasDebt && pay ? parseWalletAccount({
+    address: pay.direccion,
+    network: pay.red,
+    provider: pay.proveedor,
+    igtfPercent: pay.igtfPorcentaje,
+    registeredEmail: pay.correoRegistro,
+  }) : null;
+
   return {
     destination: {
       bank: value.bank.trim(),
@@ -270,6 +284,7 @@ export function parseCorePaymentData(
       options: hasDebt ? options as PaymentOption[] : [],
     },
     sourceBanks,
+    ...(wallet ? { wallet } : {}),
   };
 }
 
@@ -310,5 +325,6 @@ export function parseCoreProblem(value: unknown): CoreProblem {
       ? normalizeAmount(value.expectedAmount.bs)
       : null,
     reportedAmountBs: normalizeAmount(value.reportedAmount),
+    ...optionalMinimum(value.montoMinimoUsdt),
   };
 }
