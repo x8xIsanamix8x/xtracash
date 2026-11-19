@@ -65,7 +65,7 @@ test.describe("SPEC-02 · Aviso de términos", () => {
     await expect(page).toHaveURL((url) => url.pathname === "/");
     expect(bff.calls("/api/auth/logout")).toBe(1);
     expect(bff.calls("/api/terms/acceptance")).toBe(0);
-    await expect(page.getByRole("dialog", { name: /sesión vencida/i })).toHaveCount(0);
+    await expect(page.getByText("Tu sesión ha expirado")).toHaveCount(0);
     await expect(page.getByLabel(/Contraseña/).first()).toBeVisible();
   });
 
@@ -161,7 +161,43 @@ test.describe("SPEC-02 · Aviso de términos", () => {
     await page.goto("/home");
 
     await gate(page).getByRole("button", { name: "Aceptar y continuar" }).click();
+    await expect(page.getByText("Tu sesión ha expirado")).toBeVisible();
+  });
+
+  test("si el texto responde 401 va a sesión vencida", async ({ page, bff }) => {
+    await bff.respond("**/api/terms/status", { body: { pending: true } });
+    await bff.respond("**/api/terms/current", { status: 401, body: { error: "unauthenticated" } });
+    await page.goto("/home");
+
+    await expect(page.getByText("Tu sesión ha expirado")).toBeVisible();
+    await expect(gate(page)).toHaveCount(0);
+  });
+
+  test("si la consulta del estado falla no muestra el aviso", async ({ page, bff }) => {
+    await bff.respond("**/api/terms/status", { status: 503, body: { error: "service_unavailable" } });
+    await page.goto("/home");
+    await expect(page.getByRole("region", { name: "Deuda total acumulada" })).toBeVisible();
+    await expect(gate(page)).toHaveCount(0);
+    expect(bff.calls("/api/terms/current")).toBe(0);
+  });
+
+  test("no aceptar y volver a entrar en la misma pestaña muestra el aviso usable, sin restos de la sesión anterior", async ({ page, bff }) => {
+    await bff.respond("**/api/terms/status", { body: { pending: true } });
+    await bff.respond("**/api/terms/current", { body: current() });
+    await bff.respond("**/api/auth/logout", { body: { authenticated: false } });
+    await bff.respond("**/api/auth/login", { body: { authenticated: true, expiresAt: Date.now() + 3_600_000 } });
+    await page.goto("/home");
+
+    await gate(page).getByRole("button", { name: "No aceptar y cerrar sesión" }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/");
+    await page.getByRole("textbox", { name: "Correo electrónico" }).fill("cliente@ejemplo.com");
+    await page.getByRole("textbox", { name: "Contraseña" }).fill("Clave-de-prueba-1");
+    await page.getByRole("button", { name: "Ingresar" }).click();
+    await expect(page).toHaveURL(/\/home/);
+
+    await expect(gate(page).getByText("Versión v2")).toBeVisible();
+    await expect(gate(page).getByRole("button", { name: "Aceptar y continuar" })).toBeEnabled();
+    await expect(gate(page).getByRole("button", { name: "No aceptar y cerrar sesión" })).toBeEnabled();
   });
 
   test("una respuesta con formato inválido se trata como error de carga", async ({ page, bff }) => {

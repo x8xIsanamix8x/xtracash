@@ -45,11 +45,19 @@ const isUnauthenticated = (error: unknown) =>
  * Aviso de términos pendientes (spec 020 de Core). Se abre si Core dice que el cliente tiene términos
  * pendientes, o cuando un BFF responde 428 en cualquier operación. No se puede cerrar: o acepta la
  * versión vigente, o cierra la sesión.
+ *
+ * Solo existe en las rutas protegidas: al salir de ellas (cerrar sesión, sesión vencida) se desmonta y
+ * nada de su estado pasa a la siguiente sesión de la misma pestaña.
  */
 export function TermsGate() {
   const pathname = usePathname();
+  return isProtectedRoute(pathname) ? <ProtectedTermsGate pathname={pathname} /> : null;
+}
+
+const keepsPhase = (phase: Phase) => phase === "signingOut" || phase === "accepting";
+
+function ProtectedTermsGate({ pathname }: Readonly<{ pathname: string }>) {
   const router = useRouter();
-  const protectedRoute = isProtectedRoute(pathname);
 
   const [open, setOpen] = useState(false);
   const [terms, setTerms] = useState<CurrentTerms | null>(null);
@@ -59,27 +67,26 @@ export function TermsGate() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   // Si alguna operación quedó bloqueada (428), al aceptar se recarga la pantalla para traer sus datos.
   const blockedRef = useRef(false);
-  const protectedRef = useRef(protectedRoute);
-  useEffect(() => {
-    protectedRef.current = protectedRoute;
-  }, [protectedRoute]);
+  const termsRef = useRef<CurrentTerms | null>(null);
+  // Cambia al aceptar: una consulta de estado lanzada antes no debe volver a abrir el aviso.
+  const acceptedRef = useRef(0);
 
   useEffect(() => observeTermsPending(window, () => {
-    if (!protectedRef.current) return;
     blockedRef.current = true;
     setOpen(true);
   }), []);
 
   useEffect(() => {
-    if (!protectedRoute) return;
     let controller: AbortController | null = null;
 
     const check = async () => {
       controller?.abort();
       const current = new AbortController();
       controller = current;
+      const accepted = acceptedRef.current;
       try {
-        if (await fetchTermsPending(current.signal)) setOpen(true);
+        const pending = await fetchTermsPending(current.signal);
+        if (pending && accepted === acceptedRef.current) setOpen(true);
       } catch {
         // Sin respuesta clara no se bloquea: Core igual responde 428 en la siguiente operación.
       }
@@ -94,15 +101,16 @@ export function TermsGate() {
       controller?.abort();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [pathname, protectedRoute]);
+  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     fetchCurrentTerms(controller.signal)
       .then((current) => {
+        termsRef.current = current;
         setTerms(current);
-        setPhase("ready");
+        setPhase((phase) => (keepsPhase(phase) ? phase : "ready"));
       })
       .catch((loadError: unknown) => {
         if (isAbort(loadError)) return;
@@ -110,19 +118,20 @@ export function TermsGate() {
           router.replace(sessionExpiredUrl);
           return;
         }
-        setPhase("loadError");
+        setPhase((phase) => (keepsPhase(phase) ? phase : "loadError"));
       });
     return () => controller.abort();
   }, [open, loadAttempt, router]);
 
   const reload = useCallback(() => {
+    termsRef.current = null;
     setPhase("loading");
     setTerms(null);
     setLoadAttempt((attempt) => attempt + 1);
   }, []);
 
   const accept = async () => {
-    if (!terms) return;
+    if (!terms || keepsPhase(phase)) return;
     setPhase("accepting");
     setError("");
     try {
@@ -141,10 +150,12 @@ export function TermsGate() {
       setPhase("ready");
       return;
     }
+    acceptedRef.current += 1;
     if (blockedRef.current) {
       window.location.reload();
       return;
     }
+    termsRef.current = null;
     setOpen(false);
     setTerms(null);
     setNotice("");
@@ -152,7 +163,7 @@ export function TermsGate() {
   };
 
   const reject = async () => {
-    const previous = phase;
+    if (keepsPhase(phase)) return;
     setPhase("signingOut");
     setError("");
     try {
@@ -160,11 +171,11 @@ export function TermsGate() {
       router.replace(signInRequiredUrl);
     } catch {
       setError(messages.signOutError);
-      setPhase(previous);
+      setPhase(termsRef.current ? "ready" : "loadError");
     }
   };
 
-  if (!open || !protectedRoute) return null;
+  if (!open) return null;
 
   const busy = phase === "accepting" || phase === "signingOut" || phase === "loading";
 
