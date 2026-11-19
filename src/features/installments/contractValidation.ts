@@ -12,6 +12,8 @@ import type {
   PendingInstallment,
   ScheduleInstallment,
   SourceBank,
+  WalletAccount,
+  WalletAmounts,
 } from "./types";
 
 const decimalPattern = /^(\d+)(?:\.(\d+))?$/;
@@ -111,6 +113,32 @@ function parseList<T>(value: unknown, parse: (item: unknown) => T | null): T[] |
   return items.some((item) => item === null) ? null : items as T[];
 }
 
+/**
+ * El `wallet` de una opción; null si no viene o no sirve (entonces no se ofrece la wallet).
+ * Core lo manda como `montoUsd` y el BFF como `amountUsd`: el mismo parser lee ambos lados.
+ */
+export function parseWalletAmounts(value: unknown): WalletAmounts | null {
+  if (!isRecord(value)) return null;
+  const amountUsd = normalizeAmount(value.amountUsd ?? value.montoUsd);
+  const igtfUsd = normalizeAmount(value.igtfUsd);
+  const totalUsdt = normalizeAmount(value.totalUsdt);
+  return amountUsd && igtfUsd && totalUsdt && Number(totalUsdt) > 0
+    ? { amountUsd, igtfUsd, totalUsdt }
+    : null;
+}
+
+/** La wallet de cobro ya en inglés; null si falta la dirección o la red. */
+export function parseWalletAccount(value: unknown): WalletAccount | null {
+  if (!isRecord(value) || !isNonEmptyString(value.address) || !isNonEmptyString(value.network)) return null;
+  return {
+    address: value.address.trim(),
+    network: value.network.trim(),
+    provider: isNonEmptyString(value.provider) ? value.provider.trim() : "CRIXTO",
+    igtfPercent: isNonEmptyString(value.igtfPercent) ? value.igtfPercent.trim() : "",
+    registeredEmail: isNonEmptyString(value.registeredEmail) ? value.registeredEmail.trim() : "",
+  };
+}
+
 export function parsePaymentOption(value: unknown): PaymentOption | null {
   if (!isRecord(value) || !isRecord(value.breakdown)) return null;
 
@@ -146,7 +174,12 @@ export function parsePaymentOption(value: unknown): PaymentOption | null {
     breakdown: { capital, interest, lateFee, reconnection },
     total,
     interestFree: value.interestFree,
+    ...withWallet(parseWalletAmounts(value.wallet)),
   };
+}
+
+function withWallet<T>(wallet: T | null) {
+  return wallet ? { wallet } : {};
 }
 
 export function parseSourceBank(value: unknown): SourceBank | null {
@@ -391,6 +424,7 @@ export function parsePaymentData(value: unknown): PaymentData | null {
       options,
     },
     sourceBanks,
+    ...withWallet(parseWalletAccount(value.wallet)),
   };
 }
 
@@ -427,9 +461,15 @@ export type InstallmentsBffError =
   | "payment_data_unconfigured"
   | "payment_support_too_large"
   | "rate_unavailable"
-  | "report_pending";
+  | "report_pending"
+  | "hash_used"
+  | "wallet_unavailable"
+  | "wallet_amount_too_low";
 
 const bffErrors = new Set<InstallmentsBffError>([
+  "hash_used",
+  "wallet_unavailable",
+  "wallet_amount_too_low",
   "amount_mismatch",
   "consumption_not_found",
   "invalid_payment_support",
@@ -445,6 +485,8 @@ export type ParsedInstallmentsBffError = Readonly<{
   error: InstallmentsBffError;
   expectedAmountBs: string | null;
   reportedAmountBs: string | null;
+  /** Solo con `wallet_amount_too_low`: lo mínimo en USDT con el IGTF. */
+  minimumUsdt?: string;
 }>;
 
 export function parseInstallmentsBffError(value: unknown): ParsedInstallmentsBffError | null {
@@ -453,5 +495,12 @@ export function parseInstallmentsBffError(value: unknown): ParsedInstallmentsBff
     error: value.error as InstallmentsBffError,
     expectedAmountBs: normalizeAmount(value.expectedAmountBs),
     reportedAmountBs: normalizeAmount(value.reportedAmountBs),
+    ...optionalMinimum(value.minimumUsdt),
   };
+}
+
+/** `{ minimumUsdt }` solo si viene un decimal válido. */
+export function optionalMinimum(value: unknown) {
+  const minimumUsdt = normalizeAmount(value);
+  return minimumUsdt ? { minimumUsdt } : {};
 }

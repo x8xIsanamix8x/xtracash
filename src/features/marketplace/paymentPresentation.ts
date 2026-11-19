@@ -42,14 +42,25 @@ export function parseWalletOffer(value: unknown): WalletOffer | null {
 export const WALLET_RECEIPT_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const;
 export const WALLET_RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 
-/** Lo que el cliente informa de su pago con wallet, campo por campo; vacío si está bien. */
-export function walletReportErrors(value: Readonly<{ wallet: string; email: string; hash: string; date: string; amountUsdt: string }>, today: string) {
+/** "USDT 1.234,50"; "—" si no es un número. */
+export function formatUsdt(value: string): string {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? `USDT ${new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}` : "—";
+}
+
+/**
+ * Lo que el cliente informa de su pago con wallet, campo por campo; vacío si está bien. Con `minimumUsdt` (cuotas
+ * del marketplace, 1dfppz4ky1p) el monto puede ser mayor, pero no menor.
+ */
+export function walletReportErrors(value: Readonly<{ wallet: string; email: string; hash: string; date: string; amountUsdt: string }>, today: string, minimumUsdt?: string) {
+  const amountValid = DECIMAL.test(value.amountUsdt) && Number(value.amountUsdt) > 0;
   return {
     wallet: !value.wallet.trim() ? "Ingresa la wallet desde la que pagaste." : /\s/.test(value.wallet.trim()) ? "La wallet no lleva espacios." : "",
     email: !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.email.trim()) ? "Ingresa un correo válido." : "",
     hash: !value.hash.trim() ? "Ingresa el hash de la transacción." : /\s/.test(value.hash.trim()) ? "El hash no lleva espacios." : "",
     date: !/^\d{4}-\d{2}-\d{2}$/.test(value.date) ? "Ingresa la fecha de la operación." : value.date > today ? "La fecha no puede ser futura." : "",
-    amountUsdt: !DECIMAL.test(value.amountUsdt) || Number(value.amountUsdt) <= 0 ? "Ingresa el monto que enviaste." : "",
+    amountUsdt: !amountValid ? "Ingresa el monto que enviaste."
+      : minimumUsdt && Number(value.amountUsdt) < Number(minimumUsdt) ? `El mínimo es ${formatUsdt(minimumUsdt)} con el IGTF.` : "",
   };
 }
 

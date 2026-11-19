@@ -4,43 +4,43 @@ import { useRef, useState } from "react";
 import { AttachFileRounded, CheckRounded, CloseRounded, ContentCopyRounded, WarningAmberRounded } from "@mui/icons-material";
 import { Box, Button, IconButton, Stack, TextField, Typography } from "@mui/material";
 
-import { walletReceiptError, walletReportErrors, WALLET_RECEIPT_TYPES, type WalletOffer } from "../paymentPresentation";
+import { formatUsdt as usdt, walletReceiptError, walletReportErrors, WALLET_RECEIPT_TYPES, type WalletOffer } from "../paymentPresentation";
 
 const blue = "#2751E6";
 const surface = "#F0EFFF";
 const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
-const usdt = (value: string) => {
-  const amount = Number(value);
-  return Number.isFinite(amount) ? `USDT ${new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}` : "—";
-};
 const usd = (value: string) => {
   const amount = Number(value);
   return Number.isFinite(amount) ? `$ ${new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}` : "—";
 };
 const percent = (value: string) => `${new Intl.NumberFormat("es-VE", { maximumFractionDigits: 2 }).format(Number(value) || 0)} %`;
 
-/** 86e3pyza5: el monto exacto en USDT con su desglose, en lugar del "Monto congelado" en bolívares. */
-export function WalletAmount({ wallet }: Readonly<{ wallet: WalletOffer }>) {
+/**
+ * 86e3pyza5: el monto exacto en USDT con su desglose, en lugar del "Monto congelado" en bolívares. En las cuotas
+ * (`minimum`, 1dfppz4ky1p) es lo mínimo: se puede enviar más.
+ */
+export function WalletAmount({ wallet, concept = "Pago inicial", minimum = false }: Readonly<{ wallet: WalletOffer; concept?: string; minimum?: boolean }>) {
   return <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: blue, color: "white" }}>
-    <Typography>Monto exacto a enviar</Typography>
+    <Typography>{minimum ? "Mínimo a enviar" : "Monto exacto a enviar"}</Typography>
     <Typography sx={{ fontSize: "1.5rem", fontWeight: 700 }}>{usdt(wallet.totalUsdt)}</Typography>
     <Stack sx={{ mt: 1, pt: 1, gap: 0.25, borderTop: "1px solid rgba(255,255,255,.3)", fontSize: "0.88rem" }}>
-      <Stack direction="row" sx={{ justifyContent: "space-between" }}><Typography sx={{ fontSize: "inherit", opacity: 0.85 }}>Pago inicial</Typography><Typography sx={{ fontSize: "inherit", fontWeight: 700 }}>{usd(wallet.amountUsd)}</Typography></Stack>
+      <Stack direction="row" sx={{ justifyContent: "space-between" }}><Typography sx={{ fontSize: "inherit", opacity: 0.85 }}>{concept}</Typography><Typography sx={{ fontSize: "inherit", fontWeight: 700 }}>{usd(wallet.amountUsd)}</Typography></Stack>
       <Stack direction="row" sx={{ justifyContent: "space-between" }}><Typography sx={{ fontSize: "inherit", opacity: 0.85 }}>IGTF ({percent(wallet.igtfPercent)})</Typography><Typography sx={{ fontSize: "inherit", fontWeight: 700 }}>{usd(wallet.igtfUsd)}</Typography></Stack>
     </Stack>
+    {minimum && <Typography sx={{ mt: 1, pt: 1, borderTop: "1px solid rgba(255,255,255,.3)", fontSize: "0.82rem", lineHeight: 1.4 }}>Puedes pagar más: el IGTF se cobra sobre todo lo que envíes y lo que sobre queda a tu favor.</Typography>}
   </Box>;
 }
 
 /** A qué wallet de la empresa mandar los USDT, con copiar, como los datos de Pago Móvil y Transferencia. */
-export function WalletInstructions({ wallet }: Readonly<{ wallet: WalletOffer }>) {
+export function WalletInstructions({ wallet, minimum = false, embedded = false }: Readonly<{ wallet: WalletOffer; minimum?: boolean; embedded?: boolean }>) {
   const [copied, setCopied] = useState<string | null>(null);
   const [copyError, setCopyError] = useState(false);
   const rows: Array<{ key: string; label: string; shown: string; copy: string | null; mono?: boolean }> = [
     { key: "provider", label: "Proveedor", shown: wallet.provider, copy: null },
     { key: "network", label: "Red", shown: wallet.network, copy: wallet.network },
     { key: "address", label: "Dirección de la wallet", shown: wallet.address, copy: wallet.address, mono: true },
-    { key: "amount", label: "Monto exacto", shown: usdt(wallet.totalUsdt), copy: wallet.totalUsdt },
+    { key: "amount", label: minimum ? "Monto mínimo" : "Monto exacto", shown: usdt(wallet.totalUsdt), copy: wallet.totalUsdt },
   ];
   const copy = async (key: string, value: string) => {
     try {
@@ -51,7 +51,7 @@ export function WalletInstructions({ wallet }: Readonly<{ wallet: WalletOffer }>
     } catch { setCopied(null); setCopyError(true); }
   };
   return <Stack sx={{ gap: 1.2 }}>
-    <Box sx={{ p: 1.5, borderRadius: "16px", bgcolor: "white", border: "1px solid #D9D9E1" }}>
+    <Box sx={embedded ? undefined : { p: 1.5, borderRadius: "16px", bgcolor: "white", border: "1px solid #D9D9E1" }}>
       <Typography sx={{ mb: 1, fontWeight: 800 }}>Datos para pagar con wallet</Typography>
       <Typography sx={{ mb: 1, color: "text.secondary", fontSize: "0.86rem", lineHeight: 1.4 }}>Envía los USDT desde tu wallet a esta dirección. Al terminar, vuelve aquí para reportarlo.</Typography>
       <Stack divider={<Box sx={{ borderBottom: "1px solid #E1E1E8" }} />} sx={{ border: "1px solid #D9D9E1", borderRadius: "14px", overflow: "hidden", bgcolor: surface }}>
@@ -67,7 +67,7 @@ export function WalletInstructions({ wallet }: Readonly<{ wallet: WalletOffer }>
     </Box>
     <Stack direction="row" sx={{ gap: 1, p: 1.4, borderRadius: "16px", bgcolor: "#FFF4E0", border: "1px solid #F3D9A6", alignItems: "flex-start" }}>
       <WarningAmberRounded sx={{ color: "#7A4800", fontSize: 20, mt: 0.2 }} />
-      <Typography sx={{ color: "#7A4800", fontSize: "0.86rem", lineHeight: 1.4 }}>Envía solo USDT por la red <b>{wallet.network}</b> y el monto exacto. Un envío por otra red o de otra moneda puede perderse.</Typography>
+      <Typography sx={{ color: "#7A4800", fontSize: "0.86rem", lineHeight: 1.4 }}>Envía solo USDT por la red <b>{wallet.network}</b>{minimum ? "" : " y el monto exacto"}. Un envío por otra red o de otra moneda puede perderse.</Typography>
     </Stack>
   </Stack>;
 }
@@ -97,10 +97,12 @@ const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(
  * El reporte del pago con wallet: wallet de origen, correo (el del registro, editable), hash, fecha, monto (el total
  * con el IGTF) y la captura opcional. El botón lo pone el flujo (`renderSubmit`), para que quede en su franja fija.
  */
-export function WalletReportForm({ wallet, today, disabled, renderSubmit }: Readonly<{
+export function WalletReportForm({ wallet, today, disabled, renderSubmit, minimum = false }: Readonly<{
   wallet: WalletOffer;
   today: string;
   disabled: boolean;
+  /** Cuotas (1dfppz4ky1p): `totalUsdt` es el mínimo y se puede enviar más. */
+  minimum?: boolean;
   renderSubmit: (submit: () => WalletReport | null) => React.ReactNode;
 }>) {
   const input = useRef<HTMLInputElement>(null);
@@ -112,7 +114,7 @@ export function WalletReportForm({ wallet, today, disabled, renderSubmit }: Read
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [receiptError, setReceiptError] = useState("");
   const [touched, setTouched] = useState(false);
-  const errors = walletReportErrors({ wallet: payerWallet, email, hash, date, amountUsdt: amount }, today);
+  const errors = walletReportErrors({ wallet: payerWallet, email, hash, date, amountUsdt: amount }, today, minimum ? wallet.totalUsdt : undefined);
   const show = (message: string) => touched ? message : "";
 
   const choose = async (file: File | undefined) => {
@@ -146,7 +148,7 @@ export function WalletReportForm({ wallet, today, disabled, renderSubmit }: Read
       <TextField id="wallet-email" required type="email" label="Correo" value={email} disabled={disabled} onChange={(e) => setEmail(e.target.value.slice(0, 254))} error={Boolean(show(errors.email))} helperText={show(errors.email) || "Te escribimos aquí si necesitamos algo del pago."} slotProps={{ htmlInput: { autoComplete: "email", inputMode: "email" } }} />
       <TextField id="wallet-hash" required label="Hash de la transacción (TXID)" value={hash} disabled={disabled} onChange={(e) => setHash(e.target.value.replace(/\s/g, "").slice(0, 120))} error={Boolean(show(errors.hash))} helperText={show(errors.hash) || "Lo encuentras en el detalle del envío de tu wallet."} slotProps={{ htmlInput: { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } }} />
       <TextField id="wallet-date" required label="Fecha de la operación" type="date" value={date} disabled={disabled} onChange={(e) => setDate(e.target.value)} error={Boolean(show(errors.date))} helperText={show(errors.date)} slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: today } }} />
-      <TextField id="wallet-amountUsdt" required label="Monto enviado (USDT)" value={amount} disabled={disabled} onChange={(e) => setAmount(e.target.value.replace(",", ".").replace(/[^\d.]/g, ""))} error={Boolean(show(errors.amountUsdt))} helperText={show(errors.amountUsdt) || `Incluye el IGTF: ${usdt(wallet.totalUsdt)}.`} slotProps={{ htmlInput: { inputMode: "decimal" } }} />
+      <TextField id="wallet-amountUsdt" required label="Monto enviado (USDT)" value={amount} disabled={disabled} onChange={(e) => setAmount(e.target.value.replace(",", ".").replace(/[^\d.]/g, ""))} error={Boolean(show(errors.amountUsdt))} helperText={show(errors.amountUsdt) || (minimum ? `Mínimo ${usdt(wallet.totalUsdt)} con el IGTF. Puedes enviar más.` : `Incluye el IGTF: ${usdt(wallet.totalUsdt)}.`)} slotProps={{ htmlInput: { inputMode: "decimal" } }} />
       <Box>
         <Typography sx={{ fontWeight: 700 }}>Captura del pago (opcional)</Typography>
         <Typography id="wallet-captura-ayuda" sx={{ mb: 1, color: "text.secondary", fontSize: "0.82rem" }}>JPG, PNG o PDF · Máx. 5 MB</Typography>

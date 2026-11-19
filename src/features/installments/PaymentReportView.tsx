@@ -4,10 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { CloudOffRounded, HourglassTopRounded, ReplayRounded, TaskAltRounded } from "@mui/icons-material";
-import { Alert, Box, Button, Card, CardContent, Skeleton, Stack } from "@mui/material";
+import { Alert, Box, Button, Card, CardContent, CircularProgress, Skeleton, Stack } from "@mui/material";
 
 import { homeVisualTokens } from "@/features/home/homeVisualTokens";
 import { formatBolivars } from "@/features/home/presentation";
+import { APP_BOTTOM_NAVIGATION_HEIGHT } from "@/components/AppBottomNavigation";
+import { WalletAmount, WalletReportForm } from "@/features/marketplace/components/WalletInitialPayment";
+import type { WalletReport } from "@/features/marketplace/components/WalletInitialPayment";
+import { formatUsdt } from "@/features/marketplace/paymentPresentation";
 import { getCaracasCalendarDate } from "./calendarDate";
 import {
   getPaymentSupportErrorMessage,
@@ -38,6 +42,7 @@ import {
   paymentSelectionToQuery,
   type PaymentOrigin,
 } from "./paymentOptions";
+import { getWalletOffer } from "./paymentInstructions";
 import type { PaymentSelection } from "./paymentOptions";
 import { createConsumptionDetailViewModel } from "./presentation";
 import {
@@ -48,13 +53,21 @@ import {
   normalizeReferenceInput,
   parseAmountInput,
   toCreateReportRequest,
+  toWalletReportRequest,
   validatePaymentDate,
   validateReportForm,
 } from "./reportForm";
 import type { ReportFormErrors, ReportFormField, ReportFormValues } from "./reportForm";
-import { createSuccessRows, formatReportedInstallments, getReportFailure } from "./reportOutcome";
+import {
+  createSuccessRows,
+  createWalletSuccessRows,
+  formatReportedInstallments,
+  getReportFailure,
+  getWalletReportMessage,
+} from "./reportOutcome";
 import {
   createInstallmentReport,
+  createWalletInstallmentReport,
   getPaymentData,
   InstallmentsServiceError,
 } from "./services/installments";
@@ -90,9 +103,18 @@ type PaymentReportViewProps = Readonly<{
   consumptionId: string;
   requestedSelection: PaymentSelection | null;
   origin: PaymentOrigin;
+  /** `?method=wallet`: el reporte del pago con wallet USDT (1dfppz4ky1p). */
+  walletRequested?: boolean;
 }>;
 
-export function PaymentReportView({ consumptionId, requestedSelection, origin }: PaymentReportViewProps) {
+const walletBlue = "#2751E6";
+
+export function PaymentReportView({
+  consumptionId,
+  requestedSelection,
+  origin,
+  walletRequested = false,
+}: PaymentReportViewProps) {
   const router = useRouter();
   const detail = useConsumptionDetail(consumptionId);
   const todayData = usePaymentData(consumptionId);
@@ -191,8 +213,12 @@ export function PaymentReportView({ consumptionId, requestedSelection, origin }:
   const selection = choices
     ? normalizePaymentSelection(choices, requestedSelection ?? paymentSelections[consumptionId])
     : null;
+  // Solo con `?method=wallet` y si Core la ofrece para esta opción; si no, el reporte en bolívares.
+  const walletOffer = walletRequested && todayQuote && selection && todayData.status === "ready"
+    ? getWalletOffer(todayData.data.wallet, getSelectedOption(todayQuote, selection))
+    : null;
   const instructionsHref = selection
-    ? `/installments/${consumptionId}/payment?${paymentSelectionToQuery(selection, origin)}`
+    ? `/installments/${consumptionId}/payment?${paymentSelectionToQuery(selection, origin)}${walletOffer ? "&method=wallet" : ""}`
     : detailHref;
 
   const activeQuote = !dateIsValid
@@ -342,6 +368,68 @@ export function PaymentReportView({ consumptionId, requestedSelection, origin }:
     }
   };
 
+  const submitWallet = async (pago: WalletReport | null) => {
+    if (
+      !pago
+      || submitControllerRef.current
+      || !selection
+      || detail.status !== "ready"
+      || todayQuote === null
+    ) {
+      return;
+    }
+    const controller = new AbortController();
+    submitControllerRef.current = controller;
+    setFormMessage("");
+    setPhase("submitting");
+
+    try {
+      const result = await createWalletInstallmentReport(
+        consumptionId,
+        toWalletReportRequest(selection, pago),
+        controller.signal,
+      );
+      setSuccessRows(createWalletSuccessRows({
+        consumptionLabel: detail.data.consumption.label,
+        installmentsLabel: formatReportedInstallments(getSelectedOption(todayQuote, selection)?.installments ?? []),
+        walletOrigen: pago.walletOrigen,
+        hashTransaccion: pago.hashTransaccion,
+        montoUsdt: pago.montoUsdt,
+        result,
+      }));
+      setPhase("success");
+      invalidate();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const serviceError = error instanceof InstallmentsServiceError ? error : null;
+      const type = serviceError?.type ?? "server";
+      if (type === "aborted") return;
+      if (type === "unauthenticated") {
+        router.replace(sessionExpiredUrl);
+        return;
+      }
+
+      // Lo que se corrige en el formulario queda arriba de él; lo demás, en la pantalla de error.
+      const outcome = getReportFailure(type, { expectedAmountBs: null, reportedAmountBs: null });
+      const message = getWalletReportMessage(type, serviceError?.minimumUsdt ?? null)
+        ?? (outcome.kind === "form" ? outcome.message : null);
+      if (message !== null || outcome.kind === "form") {
+        setFormMessage(message ?? "Revisa los datos e inténtalo nuevamente.");
+        setPhase("form");
+        return;
+      }
+      setFailure({
+        reason: outcome.reason,
+        canRetry: outcome.canRetry,
+        showSupport: outcome.showSupport,
+        attemptedAmount: formatUsdt(String(pago.montoUsdt)),
+      });
+      setPhase("failure");
+    } finally {
+      if (submitControllerRef.current === controller) submitControllerRef.current = null;
+    }
+  };
+
   const content = (() => {
     if (phase === "failure" && failure) {
       return (
@@ -413,6 +501,72 @@ export function PaymentReportView({ consumptionId, requestedSelection, origin }:
 
     const todayOption = getSelectedOption(todayData.data.quote, selection);
     const payingLabel = createAmountBreakdown(option ?? todayOption!).description;
+
+    if (walletOffer) {
+      const submitting = phase === "submitting";
+      // Sin el panel blanco: como la inicial con wallet, sus tarjetas van sobre el fondo de la pantalla.
+      return (
+        <Stack spacing={1.5}>
+          {formMessage && (
+            <Alert role="alert" severity="error" sx={{ borderRadius: 3 }}>{formMessage}</Alert>
+          )}
+          <WalletAmount
+            concept={formatReportedInstallments(todayOption?.installments ?? [])}
+            minimum
+            wallet={walletOffer}
+          />
+          <WalletReportForm
+            disabled={submitting}
+            minimum
+            renderSubmit={(validate) => (
+              <Stack
+                spacing={0.5}
+                sx={{
+                  position: "sticky",
+                  bottom: `calc(${APP_BOTTOM_NAVIGATION_HEIGHT}px + env(safe-area-inset-bottom))`,
+                  zIndex: 2,
+                  mx: { xs: -2, sm: -3 },
+                  px: { xs: 2, sm: 3 },
+                  py: 1.5,
+                  bgcolor: homeVisualTokens.color.surfaceTint,
+                  boxShadow: "0 -10px 16px -14px rgba(23, 23, 23, .45)",
+                }}
+              >
+                <Button
+                  disabled={submitting}
+                  fullWidth
+                  onClick={() => void submitWallet(validate())}
+                  startIcon={submitting ? <CircularProgress color="inherit" size={18} /> : undefined}
+                  sx={{
+                    minHeight: 56,
+                    borderRadius: 99,
+                    bgcolor: walletBlue,
+                    fontSize: "1rem",
+                    fontWeight: 800,
+                    boxShadow: "none",
+                    "&:hover": { bgcolor: "#2148D2", boxShadow: "none" },
+                    "&.Mui-disabled": { bgcolor: "#D5D5DE", color: "#4A4A55" },
+                  }}
+                  variant="contained"
+                >
+                  {submitting ? "Enviando…" : "Reportar pago con wallet"}
+                </Button>
+                <Button
+                  component={Link}
+                  fullWidth
+                  href={detailHref}
+                  sx={{ minHeight: 44, borderRadius: 99, color: homeVisualTokens.color.navy, fontWeight: 600 }}
+                >
+                  Volver a cuotas
+                </Button>
+              </Stack>
+            )}
+            today={today}
+            wallet={walletOffer}
+          />
+        </Stack>
+      );
+    }
 
     return (
       <Card

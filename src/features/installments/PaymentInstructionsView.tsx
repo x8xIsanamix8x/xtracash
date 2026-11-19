@@ -28,6 +28,7 @@ import {
 import { alpha } from "@mui/material/styles";
 
 import { homeVisualTokens } from "@/features/home/homeVisualTokens";
+import { WalletAmount, WalletInstructions } from "@/features/marketplace/components/WalletInitialPayment";
 
 import { installmentsPrimary } from "./components/ConsumptionSummary";
 import { InstallmentsHeader } from "./components/InstallmentsHeader";
@@ -42,6 +43,7 @@ import {
   createCopyAllText,
   createInstructionRows,
   getAvailableMethods,
+  getWalletOffer,
 } from "./paymentInstructions";
 import type { InstructionRow, PaymentMethod } from "./paymentInstructions";
 import {
@@ -54,11 +56,13 @@ import {
   type PaymentOrigin,
 } from "./paymentOptions";
 import type { PaymentSelection } from "./paymentOptions";
+import { formatReportedInstallments } from "./reportOutcome";
 
 const { color } = homeVisualTokens;
 const methodLabels: Readonly<Record<PaymentMethod, string>> = {
   mobile: "Pago móvil",
   transfer: "Transferencia",
+  wallet: "Wallet USDT",
 };
 
 function useCopy() {
@@ -159,17 +163,20 @@ type PaymentInstructionsViewProps = Readonly<{
   /** Opción de la URL (`?option=&count=`). */
   requestedSelection: PaymentSelection | null;
   origin: PaymentOrigin;
+  /** `?method=wallet`: vuelve del reporte con wallet a sus instrucciones. */
+  walletRequested?: boolean;
 }>;
 
 export function PaymentInstructionsView({
   consumptionId,
   requestedSelection,
   origin,
+  walletRequested = false,
 }: PaymentInstructionsViewProps) {
   const detail = useConsumptionDetail(consumptionId);
   const paymentData = usePaymentData(consumptionId);
   const { paymentSelections } = useInstallmentsCache();
-  const [method, setMethod] = useState<PaymentMethod>("mobile");
+  const [method, setMethod] = useState<PaymentMethod>(walletRequested ? "wallet" : "mobile");
   const { copiedKey, message, clearMessage, copy } = useCopy();
   const back = paymentBackLink(consumptionId, origin);
 
@@ -238,35 +245,46 @@ export function PaymentInstructionsView({
     );
     const option = getSelectedOption(quote, selection)!;
     const breakdown = createAmountBreakdown(option);
-    const methods = getAvailableMethods(destination);
+    // 1dfppz4ky1p: la wallet solo aparece si Core la ofrece (cuotas del marketplace con wallet de cobro).
+    const walletOffer = getWalletOffer(paymentData.data.wallet, option);
+    const methods = getAvailableMethods(destination, walletOffer !== null);
     const activeMethod = methods.includes(method) ? method : "mobile";
-    const rows = createInstructionRows(destination, breakdown.totalBs, activeMethod);
+    const rows = activeMethod === "wallet"
+      ? []
+      : createInstructionRows(destination, breakdown.totalBs, activeMethod);
+    const reportQuery = `${paymentSelectionToQuery(selection, origin)}${activeMethod === "wallet" ? "&method=wallet" : ""}`;
     const hasPaymentInReview = detail.data.installments.some((item) => item.status === "EN_REVISION");
 
     return (
       <Stack spacing={1.25}>
-        <Box
-          component="section"
-          aria-labelledby="payment-amount-title"
-          sx={{
-            p: 2.5,
-            borderRadius: `${homeVisualTokens.radius.card}px`,
-            bgcolor: installmentsPrimary,
-            color: color.white,
-          }}
-        >
-          <Typography id="payment-amount-title" sx={{ fontSize: "0.875rem", fontWeight: 500 }}>
-            Monto a pagar
-          </Typography>
-          <Typography
-            sx={{ fontSize: "1.5rem", fontWeight: 800, lineHeight: 1.15 }}
+        {activeMethod === "wallet" && walletOffer ? (
+          <Box component="section" aria-label="Monto a pagar con wallet">
+            <WalletAmount concept={formatReportedInstallments(option.installments)} minimum wallet={walletOffer} />
+          </Box>
+        ) : (
+          <Box
+            component="section"
+            aria-labelledby="payment-amount-title"
+            sx={{
+              p: 2.5,
+              borderRadius: `${homeVisualTokens.radius.card}px`,
+              bgcolor: installmentsPrimary,
+              color: color.white,
+            }}
           >
-            {breakdown.total}
-          </Typography>
-          <Typography sx={{ mt: 0.5, fontSize: "0.8125rem", opacity: 0.9 }}>
-            {detail.data.consumption.label} · {breakdown.description}
-          </Typography>
-        </Box>
+            <Typography id="payment-amount-title" sx={{ fontSize: "0.875rem", fontWeight: 500 }}>
+              Monto a pagar
+            </Typography>
+            <Typography
+              sx={{ fontSize: "1.5rem", fontWeight: 800, lineHeight: 1.15 }}
+            >
+              {breakdown.total}
+            </Typography>
+            <Typography sx={{ mt: 0.5, fontSize: "0.8125rem", opacity: 0.9 }}>
+              {detail.data.consumption.label} · {breakdown.description}
+            </Typography>
+          </Box>
+        )}
 
         <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
           <InfoOutlined aria-hidden="true" sx={{ mt: 0.25, color: color.violet, fontSize: 20 }} />
@@ -318,20 +336,26 @@ export function PaymentInstructionsView({
                 </ToggleButtonGroup>
               )}
 
-              <InstructionRows
-                copiedKey={copiedKey}
-                onCopy={(row) => void copy(row.key, row.copyValue, `${row.label} copiado`)}
-                rows={rows}
-              />
+              {activeMethod === "wallet" && walletOffer ? (
+                <WalletInstructions embedded minimum wallet={walletOffer} />
+              ) : (
+                <>
+                  <InstructionRows
+                    copiedKey={copiedKey}
+                    onCopy={(row) => void copy(row.key, row.copyValue, `${row.label} copiado`)}
+                    rows={rows}
+                  />
 
-              <Button
-                onClick={() => void copy("all", createCopyAllText(rows), "Datos copiados")}
-                size="small"
-                startIcon={copiedKey === "all" ? <CheckRounded /> : <ContentCopyRounded />}
-                sx={{ alignSelf: "center", minHeight: 36, borderRadius: 99, color: installmentsPrimary, fontWeight: 600 }}
-              >
-                Copiar todos los datos
-              </Button>
+                  <Button
+                    onClick={() => void copy("all", createCopyAllText(rows), "Datos copiados")}
+                    size="small"
+                    startIcon={copiedKey === "all" ? <CheckRounded /> : <ContentCopyRounded />}
+                    sx={{ alignSelf: "center", minHeight: 36, borderRadius: 99, color: installmentsPrimary, fontWeight: 600 }}
+                  >
+                    Copiar todos los datos
+                  </Button>
+                </>
+              )}
             </Stack>
           </CardContent>
         </Card>
@@ -344,7 +368,7 @@ export function PaymentInstructionsView({
           <Button
             component={Link}
             fullWidth
-            href={`/installments/${consumptionId}/report?${paymentSelectionToQuery(selection, origin)}`}
+            href={`/installments/${consumptionId}/report?${reportQuery}`}
             sx={pillButton}
             variant="contained"
           >

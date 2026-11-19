@@ -1,7 +1,12 @@
 import { formatBolivars } from "../home/presentation";
 import { isAllowedPaymentDate, isCalendarDate } from "./calendarDate";
 import type { PaymentSelection } from "./paymentOptions";
-import type { CreateInstallmentReportRequest, PaymentReceipt, SourceBank } from "./types";
+import type {
+  CreateInstallmentReportRequest,
+  CreateWalletInstallmentReportRequest,
+  PaymentReceipt,
+  SourceBank,
+} from "./types";
 
 export const reportPhoneMaxLength = 13;
 export const reportPhonePattern = /^(?=\d{11,13}$)(?:0|580?)4(12|14|16|22|24|26)\d{7,9}$/;
@@ -185,5 +190,17 @@ export function toCreateReportRequest(
     paymentDate: values.paymentDate,
     bankReference: values.bankReference,
     ...(receipt ? { receipt } : {}),
+  };
+}
+
+/** 1dfppz4ky1p: el cuerpo del reporte con wallet, con la opción elegida y el `pago` del formulario. */
+export function toWalletReportRequest(
+  selection: PaymentSelection,
+  pago: CreateWalletInstallmentReportRequest["pago"],
+): CreateWalletInstallmentReportRequest {
+  return {
+    option: selection.option,
+    ...(selection.option === "CUOTAS" ? { installmentCount: selection.installmentCount } : {}),
+    pago,
   };
 }

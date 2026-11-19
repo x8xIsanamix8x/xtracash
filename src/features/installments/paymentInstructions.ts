@@ -1,7 +1,9 @@
 import { formatBolivars } from "../home/presentation";
-import type { PaymentDestination } from "./types";
+import type { WalletOffer } from "../marketplace/paymentPresentation";
+import type { PaymentDestination, PaymentOption, WalletAccount } from "./types";
 
-export type PaymentMethod = "mobile" | "transfer";
+/** `wallet`: USDT, solo en cuotas del marketplace con wallet de cobro (1dfppz4ky1p). */
+export type PaymentMethod = "mobile" | "transfer" | "wallet";
 
 export type InstructionRow = Readonly<{
   key: string;
@@ -51,7 +53,7 @@ export function toCopyAmount(amountBs: string): string {
 export function createInstructionRows(
   destination: PaymentDestination,
   amountBs: string,
-  method: PaymentMethod,
+  method: Exclude<PaymentMethod, "wallet">,
 ): readonly InstructionRow[] {
   const bank: InstructionRow = {
     key: "bank",
@@ -115,9 +117,24 @@ export function createInstructionRows(
   return rows;
 }
 
-/** Transferencia solo si Core mandó la cuenta. */
-export function getAvailableMethods(destination: PaymentDestination): readonly PaymentMethod[] {
-  return destination.account ? ["mobile", "transfer"] : ["mobile"];
+/** Transferencia solo si Core mandó la cuenta; wallet solo si Core la ofrece para la opción elegida. */
+export function getAvailableMethods(
+  destination: PaymentDestination,
+  walletAvailable = false,
+): readonly PaymentMethod[] {
+  const methods: PaymentMethod[] = destination.account ? ["mobile", "transfer"] : ["mobile"];
+  return walletAvailable ? [...methods, "wallet"] : methods;
+}
+
+/**
+ * La oferta de wallet de una opción: la wallet de cobro (`pagarConWallet`) más lo mínimo de esa opción. Null si
+ * Core no la manda, como en las cuotas de Impúlsate Móvil: ahí la wallet no se ofrece.
+ */
+export function getWalletOffer(
+  account: WalletAccount | undefined,
+  option: PaymentOption | null,
+): WalletOffer | null {
+  return account && option?.wallet ? { ...account, ...option.wallet } : null;
 }
 
 export function createCopyAllText(rows: readonly InstructionRow[]): string {
