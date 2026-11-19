@@ -155,6 +155,8 @@ export const test = base.extend<{ bff: BffMock }>({
     });
     await context.route("**/api/home/summary", (route) => route.fulfill({ json: coreFixture("resumen") }));
     await context.route("**/api/profile/personal-info", (route) => route.fulfill({ json: profilePersonalInfo }));
+    // Sin términos pendientes por defecto: el aviso de términos solo aparece en sus propias pruebas.
+    await context.route("**/api/terms/status", (route) => route.fulfill({ json: { pending: false } }));
 
     await provide({
       respond: async (pattern, response) => {

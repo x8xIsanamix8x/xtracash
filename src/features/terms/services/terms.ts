@@ -1,0 +1,72 @@
+import { isTermsVersionId } from "../contract";
+
+export type TermsServiceErrorType =
+  | "unauthenticated"
+  | "version_outdated"
+  | "unavailable";
+
+/** Error del cliente del BFF de términos, reducido a lo que la pantalla necesita decidir. */
+export class TermsServiceError extends Error {
+  readonly type: TermsServiceErrorType;
+
+  constructor(type: TermsServiceErrorType) {
+    super(type);
+    this.name = "TermsServiceError";
+    this.type = type;
+  }
+}
+
+export type CurrentTerms = Readonly<{ versionId: string; version: string; text: string }>;
+
+async function request(path: string, init: RequestInit, signal: AbortSignal): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(path, { ...init, cache: "no-store", credentials: "same-origin", signal });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    throw new TermsServiceError("unavailable");
+  }
+
+  if (response.status === 401) throw new TermsServiceError("unauthenticated");
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    throw new TermsServiceError("unavailable");
+  }
+  if (response.status === 409 && (body as { error?: unknown } | null)?.error === "version_outdated") {
+    throw new TermsServiceError("version_outdated");
+  }
+  if (!response.ok || !body || typeof body !== "object") throw new TermsServiceError("unavailable");
+  return body;
+}
+
+/** Si el cliente tiene términos pendientes. */
+export async function fetchTermsPending(signal: AbortSignal): Promise<boolean> {
+  const body = await request("/api/terms/status", {}, signal) as { pending?: unknown };
+  if (typeof body.pending !== "boolean") throw new TermsServiceError("unavailable");
+  return body.pending;
+}
+
+/** La versión vigente que le rige al cliente, con su texto completo. */
+export async function fetchCurrentTerms(signal: AbortSignal): Promise<CurrentTerms> {
+  const body = await request("/api/terms/current", {}, signal) as Record<string, unknown>;
+  if (
+    !isTermsVersionId(body.versionId)
+    || typeof body.version !== "string" || !body.version
+    || typeof body.text !== "string" || !body.text
+  ) {
+    throw new TermsServiceError("unavailable");
+  }
+  return { versionId: body.versionId, version: body.version, text: body.text };
+}
+
+/** Registra la aceptación de la versión que se mostró. */
+export async function acceptTerms(versionId: string, signal: AbortSignal): Promise<void> {
+  const body = await request("/api/terms/acceptance", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ versionId }),
+  }, signal) as { accepted?: unknown };
+  if (body.accepted !== true) throw new TermsServiceError("unavailable");
+}
