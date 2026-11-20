@@ -31,7 +31,7 @@ import {
 import { alpha, darken } from "@mui/material/styles";
 
 import { ViewportCanvasBackground } from "@/components/ViewportCanvasBackground";
-import { TermsAndConditionsContent } from "@/features/auth/registration/components/TermsAndConditionsContent";
+import { RemoteTermsAndConditions } from "@/features/auth/registration/components/RemoteTermsAndConditions";
 import { themeTokens } from "@/theme/tokens";
 
 import {
@@ -750,7 +750,7 @@ export function PreloadedActivationView() {
         </DialogTitle>
         <DialogContent dividers sx={{ bgcolor: "#F8F8FD", px: { xs: 2, sm: 3 }, py: 2.5 }}>
           <Box id="activation-terms-description">
-            <TermsAndConditionsContent />
+            <RemoteTermsAndConditions />
             <Box sx={{ mt: 2, p: 2, borderLeft: `4px solid ${themeTokens.color.accent}`, borderRadius: 1.5, bgcolor: alpha(themeTokens.color.accent, 0.08) }}>
               <Typography sx={{ color: themeTokens.color.preLoginNavy, fontWeight: 750 }}>Declaración de licitud de fondos</Typography>
               <Typography sx={{ mt: 0.5, color: themeTokens.color.preLoginNavy, lineHeight: 1.55 }}>{activationDeclaration}</Typography>

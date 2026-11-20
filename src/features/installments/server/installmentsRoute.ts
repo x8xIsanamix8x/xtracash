@@ -14,6 +14,7 @@ import {
 import { MAX_PAYMENT_REPORT_JSON_BYTES } from "../paymentSupport";
 import { CoreInstallmentsError } from "./coreInstallments";
 import { getInstallmentsFailureResponse } from "./installmentsFailure";
+import { isCoreTermsPending, termsPendingResponse } from "@/features/terms/server/termsPending";
 
 type ReadRequestResult =
   | Readonly<{ ok: true; body: unknown }>
@@ -59,6 +60,7 @@ function serviceUnavailableResponse() {
 }
 
 function failureResponse(error: unknown) {
+  if (isCoreTermsPending(error)) return termsPendingResponse();
   if (!(error instanceof CoreInstallmentsError)) {
     return authJson({ error: "upstream_error" }, 502);
   }

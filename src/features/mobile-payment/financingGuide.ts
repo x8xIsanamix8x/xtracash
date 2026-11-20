@@ -1,5 +1,5 @@
 // Informational ranges from article 6.2 of the product's terms and conditions
-// (features/auth/registration/termsAndConditions.ts). The operation's actual
+// (the text Core publishes; see features/terms). The operation's actual
 // financing plan always comes from Core and is shown before confirmation.
 export const financingGuideRanges = [
   { amount: "Hasta $50", installments: 1, days: 15 },

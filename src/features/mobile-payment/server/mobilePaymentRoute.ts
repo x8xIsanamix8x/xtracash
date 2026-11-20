@@ -15,6 +15,7 @@ import {
   CoreMobilePaymentError,
   MobilePaymentAccessRestrictedError,
 } from "./coreMobilePayment";
+import { isCoreTermsPending, termsPendingResponse } from "@/features/terms/server/termsPending";
 
 type AuthenticatedOperation<T> = (
   accessToken: string,
@@ -82,6 +83,7 @@ function coreFailureResponse(error: CoreMobilePaymentError) {
 }
 
 function operationFailureResponse(error: unknown) {
+  if (isCoreTermsPending(error)) return termsPendingResponse();
   if (error instanceof MobilePaymentAccessRestrictedError) {
     return authJson({
       error: "business_rule",

@@ -12,6 +12,7 @@ import {
   CoreAccountSummaryError,
   getAccountSummaryFromCore,
 } from "@/features/home/server/coreAccountSummary";
+import { isCoreTermsPending, termsPendingResponse } from "@/features/terms/server/termsPending";
 
 function unauthenticatedResponse() {
   const response = authJson({ error: "unauthenticated" }, 401);
@@ -40,6 +41,7 @@ async function withRotatedSession(
 }
 
 function coreFailureResponse(error: CoreAccountSummaryError) {
+  if (isCoreTermsPending(error)) return termsPendingResponse();
   if (error.type === "configuration" || error.type === "network") {
     return serviceUnavailableResponse();
   }
