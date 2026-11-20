@@ -16,6 +16,7 @@ import type { SourceBank } from "../../installments/types";
 import { findActiveMarketplacePurchaseForProduct, marketplacePurchaseProductId } from "../purchaseAvailability";
 import { getInitialPlanReason, mergeMarketplaceInitialOptions, parseMarketplaceInitialOptions, parseMarketplaceQuotedInitialOption, sameInitialPercentage, type MarketplaceInitialOption } from "../planOptions";
 import { isConfirmedMarketplacePurchaseStage } from "../purchaseManagement";
+import { PublicTermsDialog } from "@/features/terms/PublicTermsDialog";
 
 const blue = "#2751E6";
 const surface = "#F0EFFF";
@@ -239,6 +240,7 @@ export function PurchasePlanFlow({ productId, productName, productImageUrl, prod
   const [bankListUnavailable, setBankListUnavailable] = useState(false);
   const [acceptContract, setAcceptContract] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState("");
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
   const [signaturePendingConfirmation, setSignaturePendingConfirmation] = useState(false);
@@ -639,6 +641,7 @@ export function PurchasePlanFlow({ productId, productName, productImageUrl, prod
           <Box sx={{ p: 1.2, borderRadius: "16px", bgcolor: "white", border: "1px solid #D9D9E1" }}>
             <FormControlLabel control={<Checkbox checked={acceptContract} onChange={(event) => setAcceptContract(event.target.checked)} sx={{ color: blue, "&.Mui-checked": { color: blue } }} />} label="Confirmo que revisé y acepto las condiciones del contrato." />
             <FormControlLabel control={<Checkbox checked={acceptTerms} onChange={(event) => setAcceptTerms(event.target.checked)} sx={{ color: blue, "&.Mui-checked": { color: blue } }} />} label="Acepto los términos y condiciones de esta compra." />
+            <Button aria-haspopup="dialog" onClick={() => setTermsOpen(true)} size="small" sx={{ ml: 4, mt: -0.5, color: blue, fontWeight: 700, textTransform: "none" }}>Ver términos</Button>
           </Box>
           <Box sx={{ p: 1.4, borderRadius: "16px", bgcolor: "white", border: "1px solid #D9D9E1" }}>
             <Typography sx={{ fontWeight: 700 }}>Firma del cliente</Typography>
@@ -667,6 +670,7 @@ export function PurchasePlanFlow({ productId, productName, productImageUrl, prod
         </>}
       </Stack>
     </Dialog>
+    <PublicTermsDialog open={termsOpen} onClose={() => setTermsOpen(false)} />
     <SignatureCaptureDialog open={signatureDialogOpen} onClose={() => setSignatureDialogOpen(false)} onSave={(signature) => { setSignatureDataUrl(signature); setSignatureDialogOpen(false); }} />
   </>;
 }

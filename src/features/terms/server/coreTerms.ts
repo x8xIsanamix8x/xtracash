@@ -90,6 +90,42 @@ export async function getPublicTermsFromCore(signal: AbortSignal): Promise<Curre
   return readCurrentTerms(await call("/api/terminos/general/vigente", {}, signal));
 }
 
+export type TermsPdf = Readonly<{ bytes: ArrayBuffer; fileName: string }>;
+
+/** Tope del PDF que se reenvía al navegador: el texto legal vigente pesa decenas de KB. */
+export const MAX_TERMS_PDF_BYTES = 5 * 1024 * 1024;
+const PDF_FILE_NAME = /filename="(terminos-y-condiciones(?:-[0-9A-Za-z-]{1,40})?\.pdf)"/;
+
+/**
+ * `GET /api/terminos/general/vigente.pdf` → el PDF de la versión general vigente (core spec 020, D-17). Solo se acepta
+ * un PDF de tamaño razonable; el nombre del archivo se toma de Core solo si tiene la forma esperada.
+ */
+export async function getPublicTermsPdfFromCore(signal: AbortSignal): Promise<TermsPdf> {
+  let response: Response;
+  try {
+    response = await fetch(endpoint("/api/terminos/general/vigente.pdf"), { cache: "no-store", signal });
+  } catch (error) {
+    if (error instanceof CoreTermsError) throw error;
+    throw new CoreTermsError("network");
+  }
+  if (!response.ok) throw new CoreTermsError("http", response.status, await readCode(response));
+  if (!(response.headers.get("content-type") ?? "").toLowerCase().startsWith("application/pdf")) {
+    throw new CoreTermsError("protocol", response.status);
+  }
+  const declared = Number(response.headers.get("content-length") ?? "0");
+  if (declared > MAX_TERMS_PDF_BYTES) throw new CoreTermsError("protocol", response.status);
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await response.arrayBuffer();
+  } catch {
+    throw new CoreTermsError("network");
+  }
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_TERMS_PDF_BYTES) throw new CoreTermsError("protocol", response.status);
+  const fileName = PDF_FILE_NAME.exec(response.headers.get("content-disposition") ?? "")?.[1]
+    ?? "terminos-y-condiciones.pdf";
+  return { bytes, fileName };
+}
+
 function readCurrentTerms(response: unknown): CurrentTerms {
   const body = record(response);
   if (

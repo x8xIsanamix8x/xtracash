@@ -70,6 +70,25 @@ function readCurrentTerms(response: unknown): CurrentTerms {
   return { versionId: body.versionId, version: body.version, text: body.text };
 }
 
+const PDF_FILE_NAME = /filename="(terminos-y-condiciones[0-9A-Za-z-]*\.pdf)"/;
+
+/** El PDF de los términos vigentes (core D-17) con el nombre de archivo que manda el BFF. */
+export async function fetchTermsPdf(): Promise<Readonly<{ blob: Blob; fileName: string }>> {
+  let response: Response;
+  try {
+    response = await fetch("/api/terms/public/pdf", { cache: "no-store", credentials: "omit" });
+  } catch {
+    throw new TermsServiceError("unavailable");
+  }
+  if (!response.ok || !(response.headers.get("content-type") ?? "").startsWith("application/pdf")) {
+    throw new TermsServiceError("unavailable");
+  }
+  const blob = await response.blob();
+  if (!blob.size) throw new TermsServiceError("unavailable");
+  const fileName = PDF_FILE_NAME.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "terminos-y-condiciones.pdf";
+  return { blob, fileName };
+}
+
 /** Registra la aceptación de la versión que se mostró. */
 export async function acceptTerms(versionId: string, signal: AbortSignal): Promise<void> {
   const body = await request("/api/terms/acceptance", {

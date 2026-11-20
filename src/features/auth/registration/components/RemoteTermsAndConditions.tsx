@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 
+import { DownloadTermsPdf } from "@/features/terms/DownloadTermsPdf";
 import { fetchPublicTerms } from "@/features/terms/services/terms";
 import { themeTokens } from "@/theme/tokens";
 
@@ -75,12 +76,15 @@ function RemoteTermsBody() {
 
   return (
     <Box>
-      <Typography
-        variant="caption"
-        sx={{ display: "block", mb: 1.5, color: themeTokens.color.textSecondary, fontWeight: 700 }}
-      >
-        Versión {state.version}
-      </Typography>
+      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
+        <Typography
+          variant="caption"
+          sx={{ color: themeTokens.color.textSecondary, fontWeight: 700 }}
+        >
+          Versión {state.version}
+        </Typography>
+        <DownloadTermsPdf />
+      </Stack>
       <TermsAndConditionsContent text={state.text} />
     </Box>
   );

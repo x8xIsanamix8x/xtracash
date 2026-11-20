@@ -206,3 +206,42 @@ test("public: 200 sin cookies ni token; 404 sin términos; caída 503; formato 5
   answer = () => json({ versionId: "x" });
   assert.equal((await publicRoute.GET(request("/api/terms/public", { cookies: false }))).status, 502);
 });
+
+test("public pdf: reenvía el PDF de Core sin cookies, con su nombre y caché; errores como el texto público", async (t) => {
+  const pdfRoute = await import("../../src/app/api/terms/public/pdf/route.ts");
+  const pdf = (headers = {}, body = "%PDF-1.4 prueba") => new Response(body, {
+    status: 200,
+    headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="terminos-y-condiciones-01-12-2026-2.pdf"', ...headers },
+  });
+  let answer = () => pdf();
+  const calls = mockCore(t, { "/api/terminos/general/vigente.pdf": () => answer() });
+
+  const ok = await pdfRoute.GET(request("/api/terms/public/pdf", { cookies: false }));
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("content-type"), "application/pdf");
+  assert.equal(ok.headers.get("content-disposition"), 'attachment; filename="terminos-y-condiciones-01-12-2026-2.pdf"');
+  assert.equal(ok.headers.get("cache-control"), "public, max-age=60");
+  assert.equal(ok.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(Buffer.from(await ok.arrayBuffer()).toString(), "%PDF-1.4 prueba");
+  assert.equal(calls[0].auth, null, "sin token ni cookies");
+
+  answer = () => pdf({ "content-disposition": 'attachment; filename="../../otro.exe"' });
+  const renamed = await pdfRoute.GET(request("/api/terms/public/pdf", { cookies: false }));
+  assert.equal(renamed.headers.get("content-disposition"), 'attachment; filename="terminos-y-condiciones.pdf"', "nombre inesperado: el de siempre");
+
+  const failures = [
+    [() => json({ codigo: "SIN_TERMINOS", detail: "interno" }, 404), 404, { error: "no_terms" }],
+    [() => { throw new TypeError("offline"); }, 503, { error: "service_unavailable" }],
+    [() => json({ codigo: "ERROR_INTERNO", detail: "traza" }, 500), 503, { error: "service_unavailable" }],
+    [() => json({ versionId: "x" }), 502, { error: "invalid_upstream_response" }],
+    [() => pdf({}, ""), 502, { error: "invalid_upstream_response" }],
+    [() => pdf({ "content-length": String(6 * 1024 * 1024) }), 502, { error: "invalid_upstream_response" }],
+  ];
+  for (const [response, status, body] of failures) {
+    answer = response;
+    const failed = await pdfRoute.GET(request("/api/terms/public/pdf", { cookies: false }));
+    assert.equal(failed.status, status);
+    assert.deepEqual(await failed.json(), body);
+    assert.match(failed.headers.get("cache-control"), /no-store/, "los errores no se guardan en caché");
+  }
+});
