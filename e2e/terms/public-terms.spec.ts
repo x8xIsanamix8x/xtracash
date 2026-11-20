@@ -184,9 +184,9 @@ test.describe("Registro · errores al descargar el PDF", () => {
     const dialog = await openRegistrationTerms(page);
 
     const button = dialog.getByRole("button", { name: "Descargar PDF" });
-    await button.click();
+    // Dos clics en el mismo instante, antes de que React deshabilite el botón: los frena busyRef.
+    await button.evaluate((element) => { (element as HTMLButtonElement).click(); (element as HTMLButtonElement).click(); });
     await expect(dialog.getByRole("button", { name: "Descargando…" })).toBeDisabled();
-    await dialog.getByRole("button", { name: "Descargando…" }).click({ force: true });
     const download = page.waitForEvent("download");
     release();
     expect((await download).suggestedFilename()).toBe("terminos-y-condiciones.pdf");
