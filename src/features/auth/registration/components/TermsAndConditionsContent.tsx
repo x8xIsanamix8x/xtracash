@@ -3,7 +3,7 @@ import { alpha } from "@mui/material/styles";
 
 import { themeTokens } from "@/theme/tokens";
 
-import { TERMS_AND_CONDITIONS } from "../termsAndConditions";
+import { termsLines } from "@/features/terms/termsText";
 
 type TermsLineKind =
   | "acceptance"
@@ -47,8 +47,9 @@ function renderEmphasizedLead(line: string) {
   );
 }
 
-export function TermsAndConditionsContent() {
-  const lines = TERMS_AND_CONDITIONS.split("\r\n");
+/** Pinta el texto de los términos que entrega Core, con el formato del documento (módulos, artículos, viñetas). */
+export function TermsAndConditionsContent({ text }: Readonly<{ text: string }>) {
+  const lines = termsLines(text);
 
   return (
     <Box

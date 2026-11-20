@@ -77,9 +77,21 @@ export async function getTermsStatusFromCore(accessToken: string, signal: AbortS
 
 /** `GET /api/terminos/vigentes` → la versión que le rige al cliente, con su texto completo. */
 export async function getCurrentTermsFromCore(accessToken: string, signal: AbortSignal): Promise<CurrentTerms> {
-  const body = record(await call("/api/terminos/vigentes", {
+  return readCurrentTerms(await call("/api/terminos/vigentes", {
     headers: { Authorization: `Bearer ${accessToken}` },
   }, signal));
+}
+
+/**
+ * `GET /api/terminos/general/vigente` → la versión general vigente sin sesión (core spec 020, D-09): la que muestran el
+ * registro y la activación y la que queda en la constancia del alta.
+ */
+export async function getPublicTermsFromCore(signal: AbortSignal): Promise<CurrentTerms> {
+  return readCurrentTerms(await call("/api/terminos/general/vigente", {}, signal));
+}
+
+function readCurrentTerms(response: unknown): CurrentTerms {
+  const body = record(response);
   if (
     !body
     || !isTermsVersionId(body.versionId)

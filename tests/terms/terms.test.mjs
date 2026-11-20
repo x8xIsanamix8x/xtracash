@@ -245,3 +245,19 @@ test("títulos de cláusula: líneas cortas en mayúsculas, sin confundir el cue
     assert.equal(isTermsHeading(line), false, line);
   }
 });
+
+test("texto público: el BFF lo pide a Core sin token y el navegador lo valida", async (t) => {
+  let next = () => json({ versionId: VERSION_ID, version: "2026-07", texto: "TÉRMINOS", huella: "h", vigenteDesde: "2026-07-01T00:00:00Z" });
+  const calls = mockFetch(t, (url, init) => next(url, init));
+  assert.deepEqual(await core.getPublicTermsFromCore(signal()), { versionId: VERSION_ID, version: "2026-07", text: "TÉRMINOS" });
+  assert.equal(calls[0].url, "http://core.test/api/terminos/general/vigente");
+  assert.equal(calls[0].init.headers, undefined);
+  next = () => json({ codigo: "SIN_TERMINOS" }, 404);
+  await assert.rejects(core.getPublicTermsFromCore(signal()), (error) => error.code === "SIN_TERMINOS");
+
+  next = () => json({ versionId: VERSION_ID, version: "2026-07", text: "TÉRMINOS" });
+  assert.equal((await service.fetchPublicTerms(signal())).text, "TÉRMINOS");
+  assert.equal(calls.at(-1).url, "/api/terms/public");
+  next = () => json({ error: "service_unavailable" }, 503);
+  await assert.rejects(service.fetchPublicTerms(signal()), (error) => error.type === "unavailable");
+});

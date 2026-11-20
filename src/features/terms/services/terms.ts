@@ -50,7 +50,16 @@ export async function fetchTermsPending(signal: AbortSignal): Promise<boolean> {
 
 /** La versión vigente que le rige al cliente, con su texto completo. */
 export async function fetchCurrentTerms(signal: AbortSignal): Promise<CurrentTerms> {
-  const body = await request("/api/terms/current", {}, signal) as Record<string, unknown>;
+  return readCurrentTerms(await request("/api/terms/current", {}, signal));
+}
+
+/** La versión general vigente sin sesión: la que ven el registro y la activación (core spec 020, D-09). */
+export async function fetchPublicTerms(signal: AbortSignal): Promise<CurrentTerms> {
+  return readCurrentTerms(await request("/api/terms/public", {}, signal));
+}
+
+function readCurrentTerms(response: unknown): CurrentTerms {
+  const body = response as Record<string, unknown>;
   if (
     !isTermsVersionId(body.versionId)
     || typeof body.version !== "string" || !body.version

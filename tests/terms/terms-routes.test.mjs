@@ -180,3 +180,23 @@ for (const [name, load, path, context] of routes) {
     assert.ok(!calls.includes("/api/refresh"), `${name} no debe renovar la sesión`);
   });
 }
+
+test("public: 200 sin cookies ni token; 404 sin términos; caída 503; formato 502", async (t) => {
+  const publicRoute = await import("../../src/app/api/terms/public/route.ts");
+  let answer = () => json({ versionId: VERSION_ID, version: "2026-07", texto: "TÉRMINOS", huella: "h" });
+  const calls = mockCore(t, { "/api/terminos/general/vigente": () => answer() });
+  const ok = await publicRoute.GET(request("/api/terms/public", { cookies: false }));
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { versionId: VERSION_ID, version: "2026-07", text: "TÉRMINOS" });
+  assert.equal(calls[0].auth, null);
+  assert.match(ok.headers.get("cache-control"), /no-store/);
+
+  answer = () => json({ codigo: "SIN_TERMINOS", detail: "interno" }, 404);
+  const none = await publicRoute.GET(request("/api/terms/public", { cookies: false }));
+  assert.equal(none.status, 404);
+  assert.deepEqual(await none.json(), { error: "no_terms" });
+  answer = () => { throw new TypeError("offline"); };
+  assert.equal((await publicRoute.GET(request("/api/terms/public", { cookies: false }))).status, 503);
+  answer = () => json({ versionId: "x" });
+  assert.equal((await publicRoute.GET(request("/api/terms/public", { cookies: false }))).status, 502);
+});
