@@ -16,6 +16,7 @@ import {
 } from "@mui/material";
 
 import { signOut } from "@/features/auth/session/services/session";
+import { themeTokens } from "@/theme/tokens";
 import { isProtectedRoute } from "@/features/auth/session/routes";
 import { sessionExpiredUrl, signInRequiredUrl } from "@/lib/accessNotificationNavigation";
 
@@ -27,6 +28,7 @@ import {
   type CurrentTerms,
 } from "./services/terms";
 import { observeTermsPending } from "./termsFetchObserver";
+import { isTermsHeading, termsLines } from "./termsText";
 
 type Phase = "loading" | "ready" | "loadError" | "accepting" | "signingOut";
 
@@ -187,19 +189,25 @@ function ProtectedTermsGate({ pathname }: Readonly<{ pathname: string }>) {
       maxWidth="sm"
       aria-labelledby="terms-gate-title"
       aria-describedby="terms-gate-description"
-      slotProps={{ backdrop: { sx: { bgcolor: "rgba(2,0,77,.72)" } } }}
+      slotProps={{
+        backdrop: { sx: { bgcolor: "rgba(2,0,77,.72)" } },
+        paper: { sx: { m: 2, width: "calc(100% - 32px)", maxHeight: "calc(100dvh - 32px)", borderRadius: "20px" } },
+      }}
     >
-      <DialogTitle id="terms-gate-title" sx={{ color: "#08065C", fontWeight: 800 }}>
+      <DialogTitle
+        id="terms-gate-title"
+        sx={{ color: themeTokens.color.brandDeep, fontWeight: 800, fontSize: { xs: "1.25rem", sm: "1.5rem" }, lineHeight: 1.25, px: 3, pt: 3, pb: 1 }}
+      >
         Actualizamos nuestros términos y condiciones
       </DialogTitle>
-      <DialogContent dividers>
+      <DialogContent sx={{ px: 3, pb: 1 }}>
         <Stack spacing={2}>
-          <Typography id="terms-gate-description">
+          <Typography id="terms-gate-description" sx={{ color: themeTokens.color.textSecondary }}>
             Para continuar usando Impúlsate Móvil, revisa y acepta la versión vigente.
           </Typography>
           {notice && <Alert severity="info">{notice}</Alert>}
           {phase === "loading" && (
-            <Stack direction="row" spacing={1.5} role="status" sx={{ alignItems: "center" }}>
+            <Stack direction="row" spacing={1.5} role="status" sx={{ alignItems: "center", py: 2 }}>
               <CircularProgress size={20} />
               <Typography>Cargando los términos…</Typography>
             </Stack>
@@ -213,44 +221,96 @@ function ProtectedTermsGate({ pathname }: Readonly<{ pathname: string }>) {
               {messages.loadError}
             </Alert>
           )}
-          {terms && phase !== "loading" && (
-            <>
-              <Typography variant="caption" color="text.secondary">Versión {terms.version}</Typography>
-              <Box
-                role="document"
-                aria-label="Texto completo de términos"
-                tabIndex={0}
-                sx={{
-                  maxHeight: "42dvh",
-                  overflowY: "auto",
-                  p: 2,
-                  border: "1px solid #ddd",
-                  borderRadius: 2,
-                  bgcolor: "#f8f8ff",
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {terms.text}
-              </Box>
-            </>
-          )}
+          {terms && phase !== "loading" && <TermsText version={terms.version} text={terms.text} />}
           {error && <Alert severity="error" role="alert">{error}</Alert>}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ p: 2, display: "grid", gap: 1 }}>
+      <DialogActions sx={{ px: 3, pt: 1.5, pb: 3, flexDirection: "column", gap: 1, "& > :not(style) ~ :not(style)": { ml: 0 } }}>
         <Button
+          fullWidth
+          size="large"
           variant="contained"
           disabled={busy || !terms || phase === "loadError"}
           onClick={() => void accept()}
           startIcon={phase === "accepting" ? <CircularProgress size={16} color="inherit" /> : undefined}
+          sx={{ minHeight: 48, borderRadius: "14px", fontWeight: 700 }}
         >
           Aceptar y continuar
         </Button>
-        <Button disabled={phase === "accepting" || phase === "signingOut"} onClick={() => void reject()}>
+        <Button
+          fullWidth
+          disabled={phase === "accepting" || phase === "signingOut"}
+          onClick={() => void reject()}
+          sx={{ minHeight: 44, borderRadius: "14px" }}
+        >
           No aceptar y cerrar sesión
         </Button>
       </DialogActions>
     </Dialog>
+  );
+}
+
+/**
+ * El texto completo dentro de un recuadro que se desplaza solo por dentro: el borde redondeado lo recorta el
+ * contenedor, así la barra no se sale de las esquinas. Un degradado al pie avisa que hay más texto.
+ */
+function TermsText({ version, text }: Readonly<{ version: string; text: string }>) {
+  const [atEnd, setAtEnd] = useState(false);
+  const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const box = event.currentTarget;
+    setAtEnd(box.scrollTop + box.clientHeight >= box.scrollHeight - 8);
+  };
+  const lines = termsLines(text);
+
+  return (
+    <Stack spacing={1}>
+      <Typography variant="caption" sx={{ color: themeTokens.color.textSecondary, fontWeight: 700, letterSpacing: ".02em" }}>
+        Versión {version}
+      </Typography>
+      <Box sx={{ position: "relative", border: "1px solid #E4E7EC", borderRadius: "14px", overflow: "hidden", bgcolor: "#F8F9FC" }}>
+        <Box
+          role="document"
+          aria-label="Texto completo de términos"
+          tabIndex={0}
+          onScroll={onScroll}
+          sx={{
+            maxHeight: { xs: "46dvh", sm: "50dvh" },
+            overflowY: "auto",
+            px: 2,
+            py: 1.75,
+            scrollbarWidth: "thin",
+            scrollbarColor: "#B9BED0 transparent",
+            "&:focus-visible": { outline: `2px solid ${themeTokens.color.focus}`, outlineOffset: -2 },
+          }}
+        >
+          {lines.map((line, index) => line.trim() === ""
+            ? <Box key={index} aria-hidden sx={{ height: 10 }} />
+            : (
+              <Typography
+                key={index}
+                component="p"
+                sx={isTermsHeading(line)
+                  ? { fontSize: ".875rem", fontWeight: 800, color: themeTokens.color.brandDeep, lineHeight: 1.45, mt: index === 0 ? 0 : 0.5 }
+                  : { fontSize: ".875rem", color: themeTokens.color.text, lineHeight: 1.6, overflowWrap: "anywhere" }}
+              >
+                {line}
+              </Typography>
+            ))}
+        </Box>
+        <Box
+          aria-hidden
+          sx={{
+            position: "absolute",
+            insetInline: 0,
+            bottom: 0,
+            height: 40,
+            pointerEvents: "none",
+            background: "linear-gradient(to bottom, rgba(248,249,252,0), #F8F9FC)",
+            opacity: atEnd ? 0 : 1,
+            transition: "opacity .2s",
+          }}
+        />
+      </Box>
+    </Stack>
   );
 }

@@ -235,3 +235,13 @@ test("observador: avisa sin tocar la respuesta y se desinstala", async () => {
   restoreAgain();
   assert.equal(target.fetch, replaced, "no pisa un fetch que otro instaló después");
 });
+
+test("títulos de cláusula: líneas cortas en mayúsculas, sin confundir el cuerpo", async () => {
+  const { isTermsHeading } = await import("../../src/features/terms/termsText.ts");
+  for (const line of ["1. OBJETO", "TÉRMINOS Y CONDICIONES DE USO DE IMPÚLSATE MÓVIL", "  15. LEY APLICABLE Y JURISDICCIÓN "]) {
+    assert.equal(isTermsHeading(line), true, line);
+  }
+  for (const line of ["", "   ", "2.1. Usuario: persona natural.", "Versión de prueba · Monster 1795116147", "123.", "A".repeat(91)]) {
+    assert.equal(isTermsHeading(line), false, line);
+  }
+});
