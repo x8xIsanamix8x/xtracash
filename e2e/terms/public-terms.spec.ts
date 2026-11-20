@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 const PUBLIC_TERMS = "**/api/terms/public";
 const TERMS = {
   versionId: "01a1f70d-b57c-7fec-92c4-54a801bdfe99",
-  version: "2026-12",
+  version: "01/12/2026 (2)",
   text: "TÉRMINOS Y CONDICIONES\nMÓDULO I\nARTÍCULO 1. OBJETO\nDeclaro y garantizo que los fondos provienen de actividades lícitas.",
 };
 const ERROR_MESSAGE = "No pudimos cargar los términos. Revisa tu conexión e inténtalo de nuevo.";
@@ -46,11 +46,11 @@ test.describe("Registro · términos del backend", () => {
 
     await expect(dialog.getByRole("status")).toContainText("Cargando los términos…");
     release();
-    await expect(dialog.getByText("Versión 2026-12")).toBeVisible();
+    await expect(dialog.getByText("Versión 01/12/2026 (2)")).toBeVisible();
     await expect(dialog.getByText("ARTÍCULO 1. OBJETO")).toBeVisible();
     await expect(dialog.getByText(/Declaro y garantizo que los fondos/)).toBeVisible();
     await expect(dialog).toHaveAttribute("aria-describedby", "registration-terms-description");
-    await expect(page.locator("#registration-terms-description")).toContainText("Versión 2026-12");
+    await expect(page.locator("#registration-terms-description")).toContainText("Versión 01/12/2026 (2)");
   });
 
   test("si Core no responde, avisa y Reintentar vuelve a pedirlos", async ({ page }) => {
@@ -69,7 +69,7 @@ test.describe("Registro · términos del backend", () => {
     await expect(page.locator("#registration-terms-description")).toContainText(ERROR_MESSAGE);
     failing = false;
     await dialog.getByRole("button", { name: "Reintentar" }).click();
-    await expect(dialog.getByText("Versión 2026-12")).toBeVisible();
+    await expect(dialog.getByText("Versión 01/12/2026 (2)")).toBeVisible();
     expect(retried).toBe(true);
   });
 
@@ -118,7 +118,7 @@ test.describe("Activación · términos del backend", () => {
     await expect(dialog.getByRole("alert")).toContainText(ERROR_MESSAGE);
     failing = false;
     await dialog.getByRole("button", { name: "Reintentar" }).click();
-    await expect(dialog.getByText("Versión 2026-12")).toBeVisible();
+    await expect(dialog.getByText("Versión 01/12/2026 (2)")).toBeVisible();
     await expect(dialog.getByText("ARTÍCULO 1. OBJETO")).toBeVisible();
   });
 });
