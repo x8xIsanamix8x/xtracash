@@ -122,3 +122,31 @@ test.describe("Activación · términos del backend", () => {
     await expect(dialog.getByText("ARTÍCULO 1. OBJETO")).toBeVisible();
   });
 });
+
+test.describe("Registro · descargar los términos en PDF (core D-17)", () => {
+  test("Descargar PDF baja el archivo de Core con su nombre; si falla, avisa sin cerrar", async ({ page }) => {
+    await page.route(PUBLIC_TERMS, (route) => route.fulfill({ json: TERMS }));
+    let failing = false;
+    await page.route("**/api/terms/public/pdf", (route) => (failing
+      ? route.fulfill({ status: 503, json: { error: "service_unavailable" } })
+      : route.fulfill({
+        status: 200,
+        body: Buffer.from("%PDF-1.4 prueba"),
+        headers: {
+          "content-type": "application/pdf",
+          "content-disposition": 'attachment; filename="terminos-y-condiciones-01-12-2026-2.pdf"',
+        },
+      })));
+    const dialog = await openRegistrationTerms(page);
+    await expect(dialog.getByText("Versión 01/12/2026 (2)")).toBeVisible();
+
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Descargar PDF" }).click();
+    expect((await download).suggestedFilename()).toBe("terminos-y-condiciones-01-12-2026-2.pdf");
+
+    failing = true;
+    await dialog.getByRole("button", { name: "Descargar PDF" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("No pudimos descargar el PDF. Inténtalo de nuevo.");
+    await expect(dialog.getByText("ARTÍCULO 1. OBJETO")).toBeVisible();
+  });
+});

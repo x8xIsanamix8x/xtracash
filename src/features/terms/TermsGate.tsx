@@ -19,6 +19,7 @@ import { signOut } from "@/features/auth/session/services/session";
 import { themeTokens } from "@/theme/tokens";
 import { isProtectedRoute } from "@/features/auth/session/routes";
 import { sessionExpiredUrl, termsRejectedUrl } from "@/lib/accessNotificationNavigation";
+import { DownloadTermsPdf } from "@/features/terms/DownloadTermsPdf";
 
 import {
   acceptTerms,
@@ -264,9 +265,12 @@ function TermsText({ version, text }: Readonly<{ version: string; text: string }
 
   return (
     <Stack spacing={1}>
-      <Typography variant="caption" sx={{ color: themeTokens.color.textSecondary, fontWeight: 700, letterSpacing: ".02em" }}>
-        Versión {version}
-      </Typography>
+      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}>
+        <Typography variant="caption" sx={{ color: themeTokens.color.textSecondary, fontWeight: 700, letterSpacing: ".02em" }}>
+          Versión {version}
+        </Typography>
+        <DownloadTermsPdf />
+      </Stack>
       <Box sx={{ position: "relative", border: "1px solid #E4E7EC", borderRadius: "14px", overflow: "hidden", bgcolor: "#F8F9FC" }}>
         <Box
           role="document"
