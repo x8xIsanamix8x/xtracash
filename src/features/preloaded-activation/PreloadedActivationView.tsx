@@ -41,6 +41,7 @@ import {
   validateActivationDetails,
   validateActivationDocument,
   validateActivationIdentity,
+  validateActivationUpload,
   type ActivationFormErrors,
   isActivationNationality,
   type ActivationNationality,
@@ -52,6 +53,7 @@ import {
   submitPreloadedActivation,
   validateInvitation,
 } from "./services/activation";
+import { compressActivationImage } from "./compressImage";
 import type {
   PreloadedActivationProfile,
   PreloadedActivationStep,
@@ -74,6 +76,10 @@ function activationErrorMessage(error: unknown): string {
   switch (error.code) {
     case "ACTIVACION_REALIZADA":
       return "Esta cuenta ya fue activada. Inicia sesión con tu contraseña.";
+    case "ACTIVACION_SIN_ENVIAR":
+      return "Todavía no recibimos tus documentos. Completa tus datos y adjunta las fotos para terminar la activación.";
+    case "ENVIO_MUY_PESADO":
+      return "Las fotos pesan demasiado para enviarlas. Toma fotos nuevas o elige imágenes más livianas e inténtalo otra vez.";
     case "API_KEY_INVALIDA":
       return "El sandbox rechazó la clave del servicio de activación. Confirma con backend si debe enviarse una X-Activation-Key o si la omisión está habilitada.";
     case "UNAVAILABLE":
@@ -129,6 +135,7 @@ export function PreloadedActivationView() {
   const mountedRef = useRef(true);
   const requestRef = useRef<AbortController | null>(null);
 
+  const [compressing, setCompressing] = useState(0);
   const isBusy = busyAction !== null;
 
   useEffect(() => {
@@ -198,7 +205,12 @@ export function PreloadedActivationView() {
     }
   };
 
-  const chooseDocument = (kind: "cedula" | "rif", file: File | null) => {
+  const chooseDocument = async (kind: "cedula" | "rif", selected: File | null) => {
+    setCompressing((current) => current + 1);
+    // Se reduce antes de validar: una foto de 8 MB queda en unos cientos de KB (1dfppz4m2jz).
+    const file = selected ? await compressActivationImage(selected) : null;
+    if (!mountedRef.current) return;
+    setCompressing((current) => current - 1);
     const error = file ? validateActivationDocument(file) : "Adjunta este documento para continuar.";
     setDocumentErrors((current) => ({ ...current, [kind]: error ?? undefined }));
     if (error) return;
@@ -230,6 +242,11 @@ export function PreloadedActivationView() {
     }
     if (!confirmedDetails || !acceptedTerms) {
       setMessage("Confirma tus datos y acepta los términos para continuar.");
+      return;
+    }
+    const uploadError = validateActivationUpload(documents.cedula!, documents.rif!);
+    if (uploadError) {
+      setMessage(uploadError);
       return;
     }
 
@@ -338,7 +355,7 @@ export function PreloadedActivationView() {
           {title} <Box component="span" sx={{ color: themeTokens.color.accent }}>*</Box>
         </Typography>
         <Typography sx={{ mt: 0.5, color: themeTokens.color.preLoginMuted, fontSize: "0.8125rem" }}>
-          Imagen legible. JPG, PNG o WEBP; máximo 5 MB.
+          Imagen legible en JPG, PNG o WEBP.
         </Typography>
         <input
           accept="image/jpeg,image/png,image/webp"
@@ -664,7 +681,7 @@ export function PreloadedActivationView() {
 
                 {message && <Alert role="alert" severity="error">{message}</Alert>}
                 <Button
-                  disabled={isBusy || !confirmedDetails || !acceptedTerms || !documents.cedula || !documents.rif}
+                  disabled={isBusy || compressing > 0 || !confirmedDetails || !acceptedTerms || !documents.cedula || !documents.rif}
                   fullWidth
                   loading={busyAction === "submit"}
                   sx={{ ...activationPrimaryButtonSx, mt: 1 }}

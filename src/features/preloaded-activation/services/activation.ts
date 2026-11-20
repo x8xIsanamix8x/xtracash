@@ -6,10 +6,12 @@ import type {
 
 export type PreloadedActivationErrorCode =
   | "ACTIVACION_REALIZADA"
+  | "ACTIVACION_SIN_ENVIAR"
   | "API_KEY_INVALIDA"
   | "DATOS_INVALIDOS"
   | "DEMASIADOS_INTENTOS"
   | "DOCUMENTO_RECHAZADO"
+  | "ENVIO_MUY_PESADO"
   | "NETWORK"
   | "SIN_COINCIDENCIA"
   | "TOKEN_INVALIDO"
@@ -41,6 +43,9 @@ async function readApiResponse<T>(response: Response): Promise<T> {
   try {
     body = await response.json();
   } catch {
+    // Sin JSON la respuesta no viene del BFF: el hosting (413 por tamaño, 5xx de CloudFront).
+    if (response.status === 413) throw new PreloadedActivationError("ENVIO_MUY_PESADO");
+    if (response.status >= 500) throw new PreloadedActivationError("UNAVAILABLE");
     throw new PreloadedActivationError("UNKNOWN");
   }
 
@@ -67,6 +72,7 @@ async function readApiResponse<T>(response: Response): Promise<T> {
 
   const knownCodes: readonly string[] = [
     "ACTIVACION_REALIZADA",
+    "ACTIVACION_SIN_ENVIAR",
     "API_KEY_INVALIDA",
     "DATOS_INVALIDOS",
     "DEMASIADOS_INTENTOS",

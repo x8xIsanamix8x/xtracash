@@ -1,4 +1,6 @@
 export const ACTIVATION_DOCUMENT_MAX_BYTES = 5 * 1024 * 1024;
+// Las dos fotos juntas: el hosting rechaza con 413 los envíos de más de ~5 MB (1dfppz4m2jz).
+export const ACTIVATION_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 export const ACTIVATION_DOCUMENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export type ActivationDocumentKind = "cedula" | "rif";
@@ -83,6 +85,11 @@ export function validateActivationDetails(
   }
 
   return errors;
+}
+
+export function validateActivationUpload(cedula: Pick<File, "size">, rif: Pick<File, "size">): string | null {
+  if (cedula.size + rif.size <= ACTIVATION_UPLOAD_MAX_BYTES) return null;
+  return "Las dos fotos juntas pesan demasiado para enviarlas. Toma fotos nuevas o elige imágenes más livianas.";
 }
 
 export function validateActivationDocument(file: File | null): string | null {
