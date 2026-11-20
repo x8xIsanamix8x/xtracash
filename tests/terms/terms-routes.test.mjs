@@ -134,6 +134,7 @@ test("errores de Core: red 503, 5xx 503, formato 502, 404 sin términos", async 
   const none = await currentRoute.GET(request("/api/terms/current"));
   assert.equal(none.status, 404);
   assert.deepEqual(await none.json(), { error: "no_terms" });
+  assert.match(none.headers.get("cache-control"), /no-store/, "los errores no se guardan en caché");
 });
 
 test("acceptance: 200, 409 de versión vieja y sin reenviar el cuerpo de Core", async (t) => {
@@ -189,12 +190,13 @@ test("public: 200 sin cookies ni token; 404 sin términos; caída 503; formato 5
   assert.equal(ok.status, 200);
   assert.deepEqual(await ok.json(), { versionId: VERSION_ID, version: "2026-07", text: "TÉRMINOS" });
   assert.equal(calls[0].auth, null);
-  assert.match(ok.headers.get("cache-control"), /no-store/);
+  assert.equal(ok.headers.get("cache-control"), "public, max-age=60");
 
   answer = () => json({ codigo: "SIN_TERMINOS", detail: "interno" }, 404);
   const none = await publicRoute.GET(request("/api/terms/public", { cookies: false }));
   assert.equal(none.status, 404);
   assert.deepEqual(await none.json(), { error: "no_terms" });
+  assert.match(none.headers.get("cache-control"), /no-store/, "los errores no se guardan en caché");
   answer = () => { throw new TypeError("offline"); };
   assert.equal((await publicRoute.GET(request("/api/terms/public", { cookies: false }))).status, 503);
   answer = () => json({ codigo: "ERROR_INTERNO", detail: "traza interna" }, 500);
