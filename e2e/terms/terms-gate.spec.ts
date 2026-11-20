@@ -55,7 +55,7 @@ test.describe("SPEC-02 · Aviso de términos", () => {
     await expect(gate(page)).toHaveCount(0);
   });
 
-  test("no aceptar cierra la sesión y lleva al login", async ({ page, bff }) => {
+  test("no aceptar cierra la sesión, lleva al login y dice por qué (criterio 8)", async ({ page, bff }) => {
     await bff.respond("**/api/terms/status", { body: { pending: true } });
     await bff.respond("**/api/terms/current", { body: current() });
     await bff.respond("**/api/auth/logout", { body: { authenticated: false } });
@@ -66,7 +66,10 @@ test.describe("SPEC-02 · Aviso de términos", () => {
     expect(bff.calls("/api/auth/logout")).toBe(1);
     expect(bff.calls("/api/terms/acceptance")).toBe(0);
     await expect(page.getByText("Tu sesión ha expirado")).toHaveCount(0);
+    await expect(page.getByText("Cerramos tu sesión")).toBeVisible();
+    await expect(page.getByText(/No aceptaste los nuevos términos y condiciones/)).toBeVisible();
     await expect(page.getByLabel(/Contraseña/).first()).toBeVisible();
+    expect(new URL(page.url()).search).toBe("");
   });
 
   test("si cerrar la sesión falla lo dice y deja reintentar", async ({ page, bff }) => {
