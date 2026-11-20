@@ -54,7 +54,6 @@ export function TermsAndConditionsContent({ text }: Readonly<{ text: string }>) 
   return (
     <Box
       component="article"
-      id="registration-terms-description"
       sx={{ color: themeTokens.color.preLoginNavy }}
     >
       {lines.map((line, index) => {

@@ -197,6 +197,10 @@ test("public: 200 sin cookies ni token; 404 sin términos; caída 503; formato 5
   assert.deepEqual(await none.json(), { error: "no_terms" });
   answer = () => { throw new TypeError("offline"); };
   assert.equal((await publicRoute.GET(request("/api/terms/public", { cookies: false }))).status, 503);
+  answer = () => json({ codigo: "ERROR_INTERNO", detail: "traza interna" }, 500);
+  const down = await publicRoute.GET(request("/api/terms/public", { cookies: false }));
+  assert.equal(down.status, 503);
+  assert.doesNotMatch(await down.text(), /traza interna/, "no reenvía el cuerpo de Core");
   answer = () => json({ versionId: "x" });
   assert.equal((await publicRoute.GET(request("/api/terms/public", { cookies: false }))).status, 502);
 });

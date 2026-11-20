@@ -18,6 +18,15 @@ type State =
  * queda en la constancia del alta. Si no cargan, se pide reintentar: nunca se muestra un texto viejo guardado en la app.
  */
 export function RemoteTermsAndConditions() {
+  // El diálogo se describe con este id en cualquier estado: cargando, error o el texto.
+  return (
+    <Box id="registration-terms-description">
+      <RemoteTermsBody />
+    </Box>
+  );
+}
+
+function RemoteTermsBody() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
