@@ -18,7 +18,7 @@ import {
 import { signOut } from "@/features/auth/session/services/session";
 import { themeTokens } from "@/theme/tokens";
 import { isProtectedRoute } from "@/features/auth/session/routes";
-import { sessionExpiredUrl, signInRequiredUrl } from "@/lib/accessNotificationNavigation";
+import { sessionExpiredUrl, termsRejectedUrl } from "@/lib/accessNotificationNavigation";
 
 import {
   acceptTerms,
@@ -170,7 +170,7 @@ function ProtectedTermsGate({ pathname }: Readonly<{ pathname: string }>) {
     setError("");
     try {
       await signOut(new AbortController().signal);
-      router.replace(signInRequiredUrl);
+      router.replace(termsRejectedUrl);
     } catch {
       setError(messages.signOutError);
       setPhase(termsRef.current ? "ready" : "loadError");

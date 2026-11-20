@@ -6,12 +6,11 @@ import { expect, test, type Page } from "@playwright/test";
 /*
  * SPEC-03 · Aviso de términos de punta a punta: navegador → BFF → core-api local real (spec 020).
  * Solo con CORE_LOCAL_E2E=1. Necesita el core en CORE_API_URL (p. ej. http://localhost:8090), la app levantada con
- * ese mismo CORE_API_URL y a `testuser` activado en una empresa propia (TERMS_E2E_COMPANY = id de la empresa). Las
+ * ese mismo CORE_API_URL y a `testuser` activado en Impúlsate Móvil. Las
  * contraseñas se leen del realm de desarrollo (`core-api/keycloak/realm-export.json`) y no se imprimen.
  */
 const enabled = process.env.CORE_LOCAL_E2E === "1";
 const CORE = process.env.CORE_API_URL ?? "http://localhost:8090";
-const COMPANY = process.env.TERMS_E2E_COMPANY ?? "";
 const DATABASE = process.env.CORE_LOCAL_DB ?? "coreapi_e2e542";
 const EMAIL = "testuser@impulsa.local";
 const REALM = "../core-api/keycloak/realm-export.json";
@@ -44,14 +43,15 @@ async function superadminToken(): Promise<string> {
   return body.accessToken as string;
 }
 
-async function publish(token: string, version: string) {
+/** Publica la versión general (core D-08); el nombre lo pone el core con la fecha de vigencia (D-14). */
+async function publish(token: string, marca: string) {
   const { status, body } = await coreJson("/api/admin/terminos", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ empresaId: COMPANY, version, texto: `TÉRMINOS ${version}\n\n1. Prueba de punta a punta.` }),
+    body: JSON.stringify({ texto: `TÉRMINOS ${marca}\n\n1. Prueba de punta a punta.`, vigenteDesde: new Date().toISOString() }),
   });
   expect(status).toBe(201);
-  return body.versionId as string;
+  return { versionId: body.versionId as string, version: body.version as string };
 }
 
 function accountId(): string {
@@ -69,15 +69,13 @@ async function signIn(page: Page) {
 
 const gate = (page: Page) => page.getByRole("dialog", { name: "Actualizamos nuestros términos y condiciones" });
 
-test("una versión nueva de su empresa bloquea, se acepta en la app y queda la constancia APP", async ({ page }) => {
-  expect(COMPANY, "TERMS_E2E_COMPANY").not.toBe("");
+test("una versión nueva bloquea, se acepta en la app y queda la constancia APP", async ({ page }) => {
   const token = await superadminToken();
-  const stamp = Date.now().toString(36);
-  const versionId = await publish(token, `e2e-${stamp}`);
+  const { versionId, version } = await publish(token, `e2e-${Date.now().toString(36)}`);
 
   await signIn(page);
   await expect(gate(page)).toBeVisible();
-  await expect(gate(page).getByText(`Versión e2e-${stamp}`)).toBeVisible();
+  await expect(gate(page).getByText(`Versión ${version}`)).toBeVisible();
   await expect(gate(page).getByRole("document", { name: "Texto completo de términos" })).toContainText("Prueba de punta a punta");
   await page.screenshot({ path: "evidencia/terminos/core-local-aviso.png" });
 
