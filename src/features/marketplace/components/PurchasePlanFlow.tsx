@@ -641,7 +641,7 @@ export function PurchasePlanFlow({ productId, productName, productImageUrl, prod
           <Box sx={{ p: 1.2, borderRadius: "16px", bgcolor: "white", border: "1px solid #D9D9E1" }}>
             <FormControlLabel control={<Checkbox checked={acceptContract} onChange={(event) => setAcceptContract(event.target.checked)} sx={{ color: blue, "&.Mui-checked": { color: blue } }} />} label="Confirmo que revisé y acepto las condiciones del contrato." />
             <FormControlLabel control={<Checkbox checked={acceptTerms} onChange={(event) => setAcceptTerms(event.target.checked)} sx={{ color: blue, "&.Mui-checked": { color: blue } }} />} label="Acepto los términos y condiciones de esta compra." />
-            <Button onClick={() => setTermsOpen(true)} size="small" sx={{ ml: 4, mt: -0.5, color: blue, fontWeight: 700, textTransform: "none" }}>Ver términos</Button>
+            <Button aria-haspopup="dialog" onClick={() => setTermsOpen(true)} size="small" sx={{ ml: 4, mt: -0.5, color: blue, fontWeight: 700, textTransform: "none" }}>Ver términos</Button>
           </Box>
           <Box sx={{ p: 1.4, borderRadius: "16px", bgcolor: "white", border: "1px solid #D9D9E1" }}>
             <Typography sx={{ fontWeight: 700 }}>Firma del cliente</Typography>

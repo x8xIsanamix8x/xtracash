@@ -73,12 +73,11 @@ function readCurrentTerms(response: unknown): CurrentTerms {
 const PDF_FILE_NAME = /filename="(terminos-y-condiciones[0-9A-Za-z-]*\.pdf)"/;
 
 /** El PDF de los términos vigentes (core D-17) con el nombre de archivo que manda el BFF. */
-export async function fetchTermsPdf(signal: AbortSignal): Promise<Readonly<{ blob: Blob; fileName: string }>> {
+export async function fetchTermsPdf(): Promise<Readonly<{ blob: Blob; fileName: string }>> {
   let response: Response;
   try {
-    response = await fetch("/api/terms/public/pdf", { cache: "no-store", credentials: "omit", signal });
-  } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") throw error;
+    response = await fetch("/api/terms/public/pdf", { cache: "no-store", credentials: "omit" });
+  } catch {
     throw new TermsServiceError("unavailable");
   }
   if (!response.ok || !(response.headers.get("content-type") ?? "").startsWith("application/pdf")) {

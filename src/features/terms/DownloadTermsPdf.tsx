@@ -24,7 +24,7 @@ export function DownloadTermsPdf({ fullWidth = false }: Readonly<{ fullWidth?: b
     setBusy(true);
     setFailed(false);
     try {
-      const { blob, fileName } = await fetchTermsPdf(new AbortController().signal);
+      const { blob, fileName } = await fetchTermsPdf();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;

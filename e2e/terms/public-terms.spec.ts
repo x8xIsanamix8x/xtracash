@@ -150,3 +150,46 @@ test.describe("Registro · descargar los términos en PDF (core D-17)", () => {
     await expect(dialog.getByText("ARTÍCULO 1. OBJETO")).toBeVisible();
   });
 });
+
+test.describe("Registro · errores al descargar el PDF", () => {
+  for (const [caso, responder] of [
+    ["sin red", (route: import("@playwright/test").Route) => route.abort("failed")],
+    ["respuesta que no es PDF", (route: import("@playwright/test").Route) => route.fulfill({ status: 200, json: { versionId: "x" } })],
+    ["PDF vacío", (route: import("@playwright/test").Route) => route.fulfill({ status: 200, body: "", headers: { "content-type": "application/pdf" } })],
+  ] as const) {
+    test(`${caso}: avisa y no descarga nada`, async ({ page }) => {
+      await page.route(PUBLIC_TERMS, (route) => route.fulfill({ json: TERMS }));
+      await page.route("**/api/terms/public/pdf", responder);
+      const dialog = await openRegistrationTerms(page);
+      let downloads = 0;
+      page.on("download", () => { downloads += 1; });
+
+      await dialog.getByRole("button", { name: "Descargar PDF" }).click();
+
+      await expect(dialog.getByRole("alert")).toContainText("No pudimos descargar el PDF. Inténtalo de nuevo.");
+      expect(downloads).toBe(0);
+    });
+  }
+
+  test("doble clic: una sola petición mientras descarga", async ({ page }) => {
+    await page.route(PUBLIC_TERMS, (route) => route.fulfill({ json: TERMS }));
+    let calls = 0;
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => { release = resolve; });
+    await page.route("**/api/terms/public/pdf", async (route) => {
+      calls += 1;
+      await answered;
+      await route.fulfill({ status: 200, body: Buffer.from("%PDF-1.4"), headers: { "content-type": "application/pdf" } });
+    });
+    const dialog = await openRegistrationTerms(page);
+
+    const button = dialog.getByRole("button", { name: "Descargar PDF" });
+    await button.click();
+    await expect(dialog.getByRole("button", { name: "Descargando…" })).toBeDisabled();
+    await dialog.getByRole("button", { name: "Descargando…" }).click({ force: true });
+    const download = page.waitForEvent("download");
+    release();
+    expect((await download).suggestedFilename()).toBe("terminos-y-condiciones.pdf");
+    expect(calls).toBe(1);
+  });
+});
