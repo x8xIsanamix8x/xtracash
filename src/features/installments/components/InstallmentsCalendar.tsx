@@ -1,0 +1,246 @@
+"use client";
+
+import { useId, useState } from "react";
+import {
+  ArrowDropDownRounded,
+  ChevronLeftRounded,
+  ChevronRightRounded,
+} from "@mui/icons-material";
+import { Box, Button, ButtonBase, IconButton, Popover, Stack, Typography } from "@mui/material";
+
+import { homeVisualTokens } from "@/features/home/homeVisualTokens";
+
+import {
+  addMonths,
+  dayAccessibleName,
+  monthNames,
+  monthTitle,
+  statusLabels,
+  type CalendarDay,
+  type CalendarStatus,
+  type MonthKey,
+} from "../calendar";
+import { calendarBlue, calendarColors } from "./calendarStyles";
+import { visuallyHidden } from "./InstallmentSchedule";
+
+const { color } = homeVisualTokens;
+const weekdays = [
+  { short: "D", name: "domingo" },
+  { short: "L", name: "lunes" },
+  { short: "M", name: "martes" },
+  { short: "M", name: "miércoles" },
+  { short: "J", name: "jueves" },
+  { short: "V", name: "viernes" },
+  { short: "S", name: "sábado" },
+] as const;
+
+function Dots({ day, selected }: Readonly<{ day: CalendarDay; selected: boolean }>) {
+  if (day.dots === 0) return null;
+  const dotColor = selected ? color.white : color.navy;
+  return (
+    <Stack aria-hidden="true" direction="row" spacing="2px" sx={{ position: "absolute", bottom: 4, alignItems: "center" }}>
+      {Array.from({ length: day.dots }, (_, index) => (
+        <Box key={index} sx={{ width: 3, height: 3, borderRadius: "50%", bgcolor: dotColor, opacity: 0.75 }} />
+      ))}
+      {day.more && (
+        <Typography component="span" sx={{ color: dotColor, fontSize: "0.5rem", fontWeight: 800, lineHeight: 1 }}>+</Typography>
+      )}
+    </Stack>
+  );
+}
+
+function DayButton({ day, selected, onSelect }: Readonly<{ day: CalendarDay; selected: boolean; onSelect: (date: string) => void }>) {
+  if (!day.inMonth) {
+    return (
+      <Box aria-hidden="true" sx={{ display: "grid", placeItems: "center", height: 40, color: "#BDBDBD", fontSize: "0.875rem" }}>
+        {day.day}
+      </Box>
+    );
+  }
+
+  const palette = day.status ? calendarColors[day.status] : null;
+  return (
+    <ButtonBase
+      aria-label={dayAccessibleName(day)}
+      aria-pressed={selected}
+      onClick={() => onSelect(day.date)}
+      sx={{
+        position: "relative",
+        justifySelf: "center",
+        width: 36,
+        height: 36,
+        borderRadius: "50%",
+        bgcolor: selected ? calendarBlue : palette?.fill ?? "transparent",
+        color: selected ? color.white : palette?.text ?? color.navy,
+        border: palette?.dashed && !selected ? `1.5px dashed ${palette.ring}` : "none",
+        boxShadow: selected ? `0 0 0 2px ${color.white}, 0 0 0 4px ${palette?.ring ?? calendarBlue}` : "none",
+        fontSize: "0.875rem",
+        fontWeight: day.isToday || selected ? 800 : 500,
+        textDecoration: day.isToday && !selected ? "underline" : "none",
+        textUnderlineOffset: 3,
+        "&:focus-visible": { outline: `3px solid ${calendarBlue}`, outlineOffset: 3 },
+      }}
+    >
+      <Box component="span" sx={{ mt: day.dots ? -0.5 : 0 }}>{day.day}</Box>
+      <Dots day={day} selected={selected} />
+    </ButtonBase>
+  );
+}
+
+function MonthPicker({
+  value,
+  years,
+  onChange,
+}: Readonly<{ value: MonthKey; years: readonly number[]; onChange: (value: MonthKey) => void }>) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [year, setYear] = useState(value.year);
+  const open = Boolean(anchor);
+  const yearIndex = years.indexOf(year);
+
+  return (
+    <>
+      <Button
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        endIcon={<ArrowDropDownRounded />}
+        onClick={(event) => { setYear(value.year); setAnchor(event.currentTarget); }}
+        sx={{ px: 1, color: color.navy, fontSize: "0.875rem", fontWeight: 600, textTransform: "none" }}
+      >
+        {monthTitle(value)}
+      </Button>
+      <Popover
+        anchorEl={anchor}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        onClose={() => setAnchor(null)}
+        open={open}
+        slotProps={{ paper: { role: "dialog", "aria-label": `Elegir mes, ${year}`, sx: { p: 1.5, borderRadius: 3, width: 260 } } }}
+      >
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}>
+          <IconButton aria-label="Año anterior" disabled={yearIndex <= 0} onClick={() => setYear(years[yearIndex - 1])} size="small">
+            <ChevronLeftRounded />
+          </IconButton>
+          <Typography aria-hidden="true" sx={{ color: color.navy, fontWeight: 700 }}>{year}</Typography>
+          <IconButton aria-label="Año siguiente" disabled={yearIndex >= years.length - 1} onClick={() => setYear(years[yearIndex + 1])} size="small">
+            <ChevronRightRounded />
+          </IconButton>
+        </Stack>
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 0.75 }}>
+          {monthNames.map((name, index) => {
+            const current = value.year === year && value.month === index + 1;
+            return (
+              <Button
+                aria-pressed={current}
+                aria-label={`${name} ${year}`}
+                key={name}
+                onClick={() => { onChange({ year, month: index + 1 }); setAnchor(null); }}
+                size="small"
+                sx={{
+                  borderRadius: 99,
+                  textTransform: "none",
+                  fontWeight: 600,
+                  color: current ? color.white : color.navy,
+                  bgcolor: current ? calendarBlue : "transparent",
+                  "&:hover": { bgcolor: current ? calendarBlue : "#F0F2FD" },
+                }}
+              >
+                {name.slice(0, 3)}
+              </Button>
+            );
+          })}
+        </Box>
+      </Popover>
+    </>
+  );
+}
+
+function LegendItem({ status }: Readonly<{ status: CalendarStatus }>) {
+  const palette = calendarColors[status];
+  return (
+    <Stack component="li" direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+      <Box
+        aria-hidden="true"
+        sx={{
+          width: 9,
+          height: 9,
+          borderRadius: "50%",
+          bgcolor: status === "late" || status === "overdue" ? palette.ring : palette.fill,
+          border: palette.dashed ? `1px dashed ${palette.ring}` : "none",
+        }}
+      />
+      <Typography component="span" sx={{ color: color.navy, fontSize: "0.6875rem" }}>
+        {status === "late" ? "Vencida" : statusLabels[status]}
+      </Typography>
+    </Stack>
+  );
+}
+
+export function InstallmentsCalendar({
+  month,
+  weeks,
+  years,
+  selected,
+  onMonthChange,
+  onSelect,
+}: Readonly<{
+  month: MonthKey;
+  weeks: readonly (readonly CalendarDay[])[];
+  years: readonly number[];
+  selected: string;
+  onMonthChange: (value: MonthKey) => void;
+  onSelect: (date: string) => void;
+}>) {
+  const days = weeks.flat().filter((day) => day.inMonth);
+  const statuses = new Set(days.flatMap((day) => day.statuses));
+  const hasRed = statuses.has("late") || statuses.has("overdue");
+  const hasReview = statuses.has("review");
+  const legend: CalendarStatus[] = ["next", "pending", "paid", ...(hasRed ? ["late" as const] : []), ...(hasReview ? ["review" as const] : [])];
+  const titleId = useId();
+  const canGoBack = years.length === 0 || month.year > years[0] || month.month > 1;
+  const canGoForward = years.length === 0 || month.year < years[years.length - 1] || month.month < 12;
+
+  return (
+    <Stack spacing={1.25}>
+      <Box
+        aria-labelledby={titleId}
+        component="section"
+        sx={{ p: 1.5, borderRadius: 4, border: "1px solid #E3E3E8", bgcolor: color.white }}
+      >
+        <Typography component="h2" id={titleId} sx={visuallyHidden}>
+          Calendario de cuotas, {monthTitle(month)}
+        </Typography>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 0.5 }}>
+          <MonthPicker onChange={onMonthChange} value={month} years={years} />
+          <Stack direction="row">
+            <IconButton aria-label="Mes anterior" disabled={!canGoBack} onClick={() => onMonthChange(addMonths(month, -1))} size="small" sx={{ color: color.navy }}>
+              <ChevronLeftRounded />
+            </IconButton>
+            <IconButton aria-label="Mes siguiente" disabled={!canGoForward} onClick={() => onMonthChange(addMonths(month, 1))} size="small" sx={{ color: color.navy }}>
+              <ChevronRightRounded />
+            </IconButton>
+          </Stack>
+        </Stack>
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", rowGap: 0.75 }}>
+          {weekdays.map((weekday) => (
+            <Box component="abbr" key={weekday.name} sx={{ display: "grid", placeItems: "center", height: 28, color: color.navy, fontSize: "0.8125rem", textDecoration: "none" }} title={weekday.name}>
+              {weekday.short}
+            </Box>
+          ))}
+          {weeks.flat().map((day) => (
+            <DayButton day={day} key={day.date} onSelect={onSelect} selected={day.inMonth && day.date === selected} />
+          ))}
+        </Box>
+      </Box>
+      <Stack spacing={0.5} sx={{ alignItems: "center" }}>
+        <Stack aria-label="Leyenda del calendario" component="ul" direction="row" sx={{ flexWrap: "wrap", justifyContent: "center", columnGap: 1.5, rowGap: 0.5, m: 0, p: 0, listStyle: "none" }}>
+          {legend.map((status) => <LegendItem key={status} status={status} />)}
+        </Stack>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+          <Stack aria-hidden="true" direction="row" spacing="2px">
+            {[0, 1, 2].map((index) => <Box key={index} sx={{ width: 3, height: 3, borderRadius: "50%", bgcolor: color.neutral }} />)}
+          </Stack>
+          <Typography component="span" sx={{ color: color.navy, fontSize: "0.6875rem" }}>Varias cuotas el mismo día</Typography>
+        </Stack>
+      </Stack>
+    </Stack>
+  );
+}

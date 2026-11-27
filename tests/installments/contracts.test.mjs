@@ -4,14 +4,13 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const {
-  combineInstallmentsOverview,
   parseCoreBanks,
   parseCoreConsumptionDetail,
   parseCoreFinancings,
   parseCorePaymentData,
   parseCoreProblem,
   parseCoreReportCreated,
-  parseCoreUnpaidInstallments,
+  toInstallmentsOverview,
 } = await import("../../src/features/installments/server/coreContracts.ts");
 const {
   normalizeAmount,
@@ -36,7 +35,6 @@ async function fixture(name) {
 }
 
 const clinicaId = "01a0cb0e-8dcf-70d3-a1cf-bd74d4efaeb3";
-const mercadoId = "01a0cb15-9730-7ab0-beef-046eda7fdd7d";
 const banks = [{ code: "0105", name: "Mercantil" }, { code: "0171", name: "Banco Activo" }];
 /** Lo que el BFF serializa y el navegador vuelve a validar. */
 const roundTrip = (value) => JSON.parse(JSON.stringify(value));
@@ -52,52 +50,102 @@ test("normaliza montos de Core a dos decimales", () => {
   assert.equal(normalizeAmount(12), null);
 });
 
-test("Mis cuotas combina /financiamientos y /cuotas en el orden del más viejo al más nuevo", async () => {
+test("Mis cuotas sale solo de /financiamientos, en el orden de Core (SPEC-10)", async () => {
   const financings = parseCoreFinancings(await fixture("financiamientos"));
-  const unpaid = parseCoreUnpaidInstallments(await fixture("cuotas"));
   assert.ok(financings);
-  assert.ok(unpaid);
-
-  const overview = combineInstallmentsOverview(financings, unpaid);
-  assert.deepEqual(overview.consumptions.map((item) => item.label), ["Clínica", "Mercado"]);
-
-  const [clinica, mercado] = overview.consumptions;
-  assert.equal(clinica.consumptionId, clinicaId);
-  assert.equal(clinica.icon, "stethoscope");
-  assert.equal(mercado.icon, "shopping-cart");
+  const [clinica] = financings;
   assert.deepEqual(clinica.amount, { bs: "100000.00", usd: "117.16" });
-  assert.equal(clinica.totalInstallments, 3);
   assert.equal(clinica.paidInstallments, 0);
-  assert.equal(clinica.status, "AL_DIA");
   assert.equal(clinica.consumedOn, "2026-09-22");
-  assert.deepEqual(clinica.pendingInstallments.map((item) => item.number), [1, 2, 3]);
-  assert.equal(clinica.pendingInstallments[0].isNext, true);
-  assert.equal(mercado.pendingInstallments.length, 1);
+
+  const overview = toInstallmentsOverview(financings);
+  assert.deepEqual(Object.keys(overview), ["schedules"]);
+  assert.deepEqual(overview.schedules.map((item) => item.label), ["Clínica", "Mercado"]);
+  assert.deepEqual(parseInstallmentsOverview(roundTrip(overview)), overview);
+
+  // Una compra ya pagada sigue en el calendario (B-1).
+  const body = await fixture("financiamientos");
+  body.financiamientos[1].estado = "PAGADO";
+  body.financiamientos[1].cuotas[0].estado = "PAGADA";
+  body.financiamientos[1].cuotas[0].pagadaEl = "2026-10-06";
+  const paid = toInstallmentsOverview(parseCoreFinancings(body));
+  assert.equal(paid.schedules[1].status, "PAGADO");
+  assert.equal(paid.schedules[1].installments[0].paidOn, "2026-10-06");
+
+  assert.deepEqual(toInstallmentsOverview([]), { schedules: [] });
+});
+
+test("SPEC-10 B-1: guarda el cronograma completo de cada compra, pagadas incluidas", async () => {
+  const body = await fixture("financiamientos");
+  const [first, second] = body.financiamientos[0].cuotas;
+  first.estado = "PAGADA";
+  first.pagadaEl = "2026-10-05";
+  // Core puede mandar las cuotas desordenadas: se ordenan por número.
+  body.financiamientos[0].cuotas = [second, ...body.financiamientos[0].cuotas.slice(2), first];
+  const financings = parseCoreFinancings(body);
+  const overview = toInstallmentsOverview(financings);
+
+  const [clinica, mercado] = overview.schedules;
+  assert.equal(clinica.consumptionId, clinicaId);
+  assert.equal(clinica.status, "AL_DIA");
+  assert.equal(clinica.totalInstallments, 3);
+  assert.deepEqual(clinica.installments.map((item) => item.number), [1, 2, 3]);
+  assert.deepEqual(clinica.installments[0], {
+    installmentId: first.cuotaId,
+    number: 1,
+    dueDate: "2026-10-07",
+    amount: { bs: "34372.09", usd: "40.23" },
+    status: "PAGADA",
+    paidOn: "2026-10-05",
+  });
+  assert.equal(clinica.installments[1].paidOn, null);
+  assert.equal(mercado.installments.length, 1);
+  assert.equal(financings[0].paidInstallments, 1);
 
   assert.deepEqual(parseInstallmentsOverview(roundTrip(overview)), overview);
 });
 
-test("Mis cuotas omite consumos sin cuotas pendientes y no pierde los que falten en /financiamientos", async () => {
-  const financings = parseCoreFinancings(await fixture("financiamientos"));
-  const cuotas = await fixture("cuotas");
-  const onlyMercado = parseCoreUnpaidInstallments({
-    installments: cuotas.installments.filter((item) => item.consumptionId === mercadoId),
-  });
-  assert.deepEqual(
-    combineInstallmentsOverview(financings, onlyMercado).consumptions.map((item) => item.label),
-    ["Mercado"],
-  );
+test("SPEC-10: rechaza un cronograma mal formado (formato inesperado)", async () => {
+  const broken = [
+    (cuota) => { delete cuota.cuotaId; },
+    (cuota) => { cuota.numero = 0; },
+    (cuota) => { cuota.vencimiento = "2026-13-01"; },
+    (cuota) => { cuota.vencimiento = "2026-02-30"; },
+    (cuota) => { cuota.pagadaEl = "2026-04-31"; },
+    (cuota) => { cuota.total = { bs: "x", usd: "1.00" }; },
+    (cuota) => { cuota.estado = "OTRO"; },
+    (cuota) => { cuota.pagadaEl = "ayer"; },
+  ];
+  for (const breakIt of broken) {
+    const body = await fixture("financiamientos");
+    breakIt(body.financiamientos[0].cuotas[0]);
+    assert.equal(parseCoreFinancings(body), null);
+  }
+});
 
-  const orphan = combineInstallmentsOverview([], parseCoreUnpaidInstallments(cuotas));
-  assert.equal(orphan.consumptions.length, 2);
-  assert.equal(orphan.consumptions[0].amount, null);
-  assert.equal(orphan.consumptions[0].totalInstallments, null);
-  assert.deepEqual(parseInstallmentsOverview(roundTrip(orphan)), orphan);
+test("SPEC-10: el navegador rechaza un overview sin cronogramas o con uno inválido", async () => {
+  const overview = toInstallmentsOverview(parseCoreFinancings(await fixture("financiamientos")));
+  const { schedules, ...withoutSchedules } = roundTrip(overview);
+  assert.ok(schedules.length > 0);
+  assert.equal(parseInstallmentsOverview(withoutSchedules), null);
+  // El contrato anterior (lista por consumo) ya no se acepta.
+  assert.equal(parseInstallmentsOverview({ consumptions: [] }), null);
 
-  assert.deepEqual(
-    combineInstallmentsOverview(financings, parseCoreUnpaidInstallments({ installments: [] })),
-    { consumptions: [] },
-  );
+  const invalid = [
+    (value) => { value.schedules[0].status = "OTRO"; },
+    (value) => { value.schedules[0].totalInstallments = 0; },
+    (value) => { value.schedules[0].label = " "; },
+    (value) => { value.schedules[0].installments[0].paidOn = "hoy"; },
+    (value) => { value.schedules[0].installments[0].dueDate = "2026-02-30"; },
+    (value) => { value.schedules[0].installments[0].paidOn = "2027-02-29"; },
+    (value) => { value.schedules[0].installments[0].installmentId = "x"; },
+    (value) => { value.schedules[0].installments = null; },
+  ];
+  for (const breakIt of invalid) {
+    const value = roundTrip(overview);
+    breakIt(value);
+    assert.equal(parseInstallmentsOverview(value), null);
+  }
 });
 
 test("cuenta como pagadas solo las cuotas PAGADA de /financiamientos", async () => {
@@ -109,30 +157,18 @@ test("cuenta como pagadas solo las cuotas PAGADA de /financiamientos", async () 
 });
 
 test("rechaza respuestas de Core incompletas o con estados desconocidos", async () => {
-  const cuotas = await fixture("cuotas");
-  assert.equal(parseCoreUnpaidInstallments({}), null);
-  assert.equal(parseCoreUnpaidInstallments({
-    installments: [{ ...cuotas.installments[0], status: "PAGADA" }],
-  }), null);
-  assert.equal(parseCoreUnpaidInstallments({
-    installments: [{ ...cuotas.installments[0], status: "OTRO" }],
-  }), null);
-  assert.equal(parseCoreUnpaidInstallments({
-    installments: [{ ...cuotas.installments[0], amount: { bs: "1" } }],
-  }), null);
-
+  assert.equal(parseCoreFinancings({}), null);
   const financings = await fixture("financiamientos");
   financings.financiamientos[0].estado = "DESCONOCIDO";
   assert.equal(parseCoreFinancings(financings), null);
 });
 
-test("acepta los estados EN_MORA, VENCIDA y EN_REVISION de /cuotas", async () => {
-  const cuotas = await fixture("cuotas");
-  const statuses = ["EN_MORA", "VENCIDA", "EN_REVISION", "PENDIENTE"];
-  const parsed = parseCoreUnpaidInstallments({
-    installments: cuotas.installments.map((item, index) => ({ ...item, status: statuses[index] })),
-  });
-  assert.deepEqual(parsed.map((item) => item.installment.status), statuses);
+test("acepta los estados EN_MORA, VENCIDA, EN_REVISION y PAGADA del cronograma", async () => {
+  const body = await fixture("financiamientos");
+  const statuses = ["EN_MORA", "VENCIDA", "EN_REVISION"];
+  body.financiamientos[0].cuotas.forEach((cuota, index) => { cuota.estado = statuses[index]; });
+  const [clinica] = parseCoreFinancings(body);
+  assert.deepEqual(clinica.installments.map((item) => item.status), statuses);
 });
 
 test("detalle del consumo: cabecera, cronograma y deuda", async () => {

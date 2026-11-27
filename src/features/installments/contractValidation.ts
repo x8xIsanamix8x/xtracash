@@ -1,15 +1,16 @@
 import { normalizePaymentIconId } from "../mobile-payment/paymentPurpose";
+import { isCalendarDate } from "./calendarDate";
 import type {
+  CalendarInstallment,
   ConsumptionDetail,
   ConsumptionStatus,
+  FinancingSchedule,
   InstallmentReportResult,
   InstallmentStatus,
-  InstallmentsConsumption,
   InstallmentsOverview,
   Money,
   PaymentData,
   PaymentOption,
-  PendingInstallment,
   ScheduleInstallment,
   SourceBank,
   WalletAccount,
@@ -196,18 +197,26 @@ export function parseSourceBank(value: unknown): SourceBank | null {
 
 // --- Respuestas del BFF (el navegador vuelve a validar lo que recibe) ---
 
-function parsePendingInstallment(value: unknown): PendingInstallment | null {
+/** Fecha real (no `2026-02-30`): una cuota en un día que no existe no cabría en el calendario. */
+function isRealDate(value: unknown): value is string {
+  return typeof value === "string" && isCalendarDate(value);
+}
+
+function parseCalendarInstallment(value: unknown): CalendarInstallment | null {
   if (!isRecord(value)) return null;
   const amount = parseMoney(value.amount);
   const status = parseInstallmentStatus(value.status);
+  const paidOn = parseNullable(
+    value.paidOn,
+    (item) => (isRealDate(item) ? item : null),
+  );
   if (
     !isUuid(value.installmentId)
     || !isPositiveInteger(value.number)
-    || !isCalendarDateString(value.dueDate)
-    || typeof value.isNext !== "boolean"
+    || !isRealDate(value.dueDate)
     || !amount
     || status === null
-    || status === "PAGADA"
+    || !paidOn.ok
   ) {
     return null;
   }
@@ -217,59 +226,37 @@ function parsePendingInstallment(value: unknown): PendingInstallment | null {
     dueDate: value.dueDate,
     amount,
     status,
-    isNext: value.isNext,
+    paidOn: paidOn.value,
   };
 }
 
-function parseInstallmentsConsumption(value: unknown): InstallmentsConsumption | null {
+function parseFinancingSchedule(value: unknown): FinancingSchedule | null {
   if (!isRecord(value)) return null;
-  const amount = parseNullable(value.amount, parseMoney);
-  const status = parseNullable(value.status, parseConsumptionStatus);
-  const consumedOn = parseNullable(
-    value.consumedOn,
-    (item) => (isCalendarDateString(item) ? item : null),
-  );
-  const totalInstallments = parseNullable(
-    value.totalInstallments,
-    (item) => (isPositiveInteger(item) ? item : null),
-  );
-  const paidInstallments = parseNullable(
-    value.paidInstallments,
-    (item) => (isNonNegativeInteger(item) ? item : null),
-  );
-  const pendingInstallments = parseList(value.pendingInstallments, parsePendingInstallment);
-
+  const status = parseConsumptionStatus(value.status);
+  const installments = parseList(value.installments, parseCalendarInstallment);
   if (
     !isUuid(value.consumptionId)
     || !isNonEmptyString(value.label)
-    || !amount.ok
-    || !status.ok
-    || !consumedOn.ok
-    || !totalInstallments.ok
-    || !paidInstallments.ok
-    || pendingInstallments === null
-    || pendingInstallments.length === 0
+    || status === null
+    || !isPositiveInteger(value.totalInstallments)
+    || installments === null
   ) {
     return null;
   }
-
   return {
     consumptionId: value.consumptionId,
-    label: value.label,
-    icon: parseIcon(value.icon),
-    consumedOn: consumedOn.value,
-    amount: amount.value,
-    totalInstallments: totalInstallments.value,
-    paidInstallments: paidInstallments.value,
-    status: status.value,
-    pendingInstallments,
+    label: value.label.trim(),
+    status,
+    totalInstallments: value.totalInstallments,
+    installments,
   };
 }
 
+/** SPEC-10: `GET /api/installments` trae solo los cronogramas de `/financiamientos`. */
 export function parseInstallmentsOverview(value: unknown): InstallmentsOverview | null {
   if (!isRecord(value)) return null;
-  const consumptions = parseList(value.consumptions, parseInstallmentsConsumption);
-  return consumptions === null ? null : { consumptions };
+  const schedules = parseList(value.schedules, parseFinancingSchedule);
+  return schedules === null ? null : { schedules };
 }
 
 export function parseScheduleInstallment(value: unknown): ScheduleInstallment | null {

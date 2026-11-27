@@ -38,7 +38,7 @@ test.describe("Errores de Mis cuotas, detalle e instrucciones", () => {
 
   test("una respuesta con formato inesperado no muestra datos a medias", async ({ page, bff }) => {
     await bff.respond("**/api/installments", {
-      body: { consumptions: [{ consumptionId: clinicaId, label: "Clínica" }] },
+      body: { schedules: [{ consumptionId: clinicaId, label: "Clínica" }] },
     });
     await bff.respond(detailApi, { body: { consumption: { label: "Clínica" } } });
 
