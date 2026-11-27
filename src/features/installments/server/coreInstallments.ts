@@ -11,14 +11,13 @@ import type {
   PaymentData,
 } from "../types";
 import {
-  combineInstallmentsOverview,
   parseCoreBanks,
   parseCoreConsumptionDetail,
   parseCoreFinancings,
+  toInstallmentsOverview,
   parseCorePaymentData,
   parseCoreProblem,
   parseCoreReportCreated,
-  parseCoreUnpaidInstallments,
 } from "./coreContracts";
 import type { CoreProblem } from "./coreContracts";
 
@@ -106,19 +105,9 @@ export async function getInstallmentsFromCore(
   accessToken: string,
   signal: AbortSignal,
 ): Promise<InstallmentsOverview> {
-  const [financingsResponse, installmentsResponse] = await Promise.all([
-    requestCore("/api/impulsate-movil/financiamientos", { accessToken, signal }),
-    requestCore("/api/impulsate-movil/cuotas", { accessToken, signal }),
-  ]);
-  const [financingsBody, installmentsBody] = await Promise.all([
-    readOk(financingsResponse),
-    readOk(installmentsResponse),
-  ]);
-
-  return combineInstallmentsOverview(
-    parsedOrThrow(parseCoreFinancings(financingsBody)),
-    parsedOrThrow(parseCoreUnpaidInstallments(installmentsBody)),
-  );
+  // SPEC-10: el cronograma completo de `/financiamientos` es la única fuente (ya no se pide `/cuotas`).
+  const response = await requestCore("/api/impulsate-movil/financiamientos", { accessToken, signal });
+  return toInstallmentsOverview(parsedOrThrow(parseCoreFinancings(await readOk(response))));
 }
 
 export async function getConsumptionDetailFromCore(

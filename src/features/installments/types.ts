@@ -21,33 +21,30 @@ export type ConsumptionStatus =
 
 export type PaymentOptionKind = "PROXIMA" | "CUOTAS" | "TODAS";
 
-/** Una cuota sin pagar, como la devuelve `/cuotas`. */
-export type PendingInstallment = Readonly<{
+/** SPEC-10: una cuota del cronograma de `/financiamientos` (pagada o no). */
+export type CalendarInstallment = Readonly<{
   installmentId: string;
   number: number;
   dueDate: string;
+  /** Lo que cuesta cancelarla hoy; en las pagadas, lo que se pagó. */
   amount: Money;
-  status: Exclude<InstallmentStatus, "PAGADA">;
-  isNext: boolean;
+  status: InstallmentStatus;
+  paidOn: string | null;
 }>;
 
-/** Card de Mis cuotas: un consumo con al menos una cuota sin pagar. */
-export type InstallmentsConsumption = Readonly<{
+/** SPEC-10: una compra financiada con todas sus cuotas, también si ya está pagada (B-1). */
+export type FinancingSchedule = Readonly<{
   consumptionId: string;
   label: string;
-  icon: PaymentIconId;
-  /** Nulos solo si el consumo no vino en `/financiamientos`. */
-  consumedOn: string | null;
-  amount: Money | null;
-  totalInstallments: number | null;
-  paidInstallments: number | null;
-  status: ConsumptionStatus | null;
-  pendingInstallments: readonly PendingInstallment[];
+  status: ConsumptionStatus;
+  totalInstallments: number;
+  installments: readonly CalendarInstallment[];
 }>;
 
+/** `GET /api/installments`: sale solo de `/financiamientos` (SPEC-10). */
 export type InstallmentsOverview = Readonly<{
-  /** Del consumo más viejo al más nuevo. Vacía si está al día. */
-  consumptions: readonly InstallmentsConsumption[];
+  /** Todas las compras financiadas con su cronograma completo, en el orden de Core. */
+  schedules: readonly FinancingSchedule[];
 }>;
 
 export type PaymentBreakdown = Readonly<{
