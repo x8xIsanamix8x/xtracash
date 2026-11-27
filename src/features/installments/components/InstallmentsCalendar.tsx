@@ -49,9 +49,9 @@ function DotRow({ count, fill }: Readonly<{ count: number; fill: string }>) {
 
 function Dots({ day, selected }: Readonly<{ day: CalendarDay; selected: boolean }>) {
   if (day.dots === 0) return null;
-  const dotColor = selected ? color.white : color.navy;
+  const dotColor = selected ? color.white : day.status ? calendarColors[day.status].dot : color.navy;
   return (
-    <Stack aria-hidden="true" direction="row" spacing="2px" sx={{ position: "absolute", bottom: 3, alignItems: "center", lineHeight: 0 }}>
+    <Stack aria-hidden="true" direction="row" spacing="2px" sx={{ position: "absolute", bottom: selected ? 3 : 6, alignItems: "center", lineHeight: 0 }}>
       <DotRow count={day.dots} fill={dotColor} />
       {day.more && (
         <Typography component="span" sx={{ color: dotColor, fontSize: "0.5rem", fontWeight: 800, lineHeight: 1 }}>+</Typography>
