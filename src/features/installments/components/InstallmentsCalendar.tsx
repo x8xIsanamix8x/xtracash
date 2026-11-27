@@ -40,8 +40,9 @@ const weekdays = [
  */
 function DotRow({ count, fill }: Readonly<{ count: number; fill: string }>) {
   const width = count * 4 + (count - 1) * 3;
+  // 1 px de aire por cada lado: si el último punto toca el borde del SVG, con escalas como 125 % el navegador lo recorta.
   return (
-    <svg aria-hidden="true" focusable="false" height="4" viewBox={`0 0 ${width} 4`} width={width}>
+    <svg aria-hidden="true" focusable="false" height="6" overflow="visible" style={{ margin: -1 }} viewBox={`-1 -1 ${width + 2} 6`} width={width + 2}>
       {Array.from({ length: count }, (_, index) => <circle cx={2 + index * 7} cy="2" fill={fill} key={index} r="2" />)}
     </svg>
   );
