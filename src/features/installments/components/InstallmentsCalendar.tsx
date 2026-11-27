@@ -51,8 +51,9 @@ function DotRow({ count, fill }: Readonly<{ count: number; fill: string }>) {
 function Dots({ day, selected }: Readonly<{ day: CalendarDay; selected: boolean }>) {
   if (day.dots === 0) return null;
   const dotColor = selected ? color.white : day.status ? calendarColors[day.status].dot : color.navy;
+  // 8 px desde el borde de afuera (5 dentro del anillo de 3 px del seleccionado): más abajo el círculo se angosta y el tercer punto toca el borde.
   return (
-    <Stack aria-hidden="true" direction="row" spacing="2px" sx={{ position: "absolute", bottom: selected ? 3 : 6, alignItems: "center", lineHeight: 0 }}>
+    <Stack aria-hidden="true" direction="row" spacing="2px" sx={{ position: "absolute", bottom: selected ? 5 : 8, alignItems: "center", lineHeight: 0 }}>
       <DotRow count={day.dots} fill={dotColor} />
       {day.more && (
         <Typography component="span" sx={{ color: dotColor, fontSize: "0.5rem", fontWeight: 800, lineHeight: 1 }}>+</Typography>
@@ -95,7 +96,7 @@ function DayButton({ day, selected, onSelect }: Readonly<{ day: CalendarDay; sel
         "&:focus-visible": { outline: `3px solid ${calendarSelectedBlue}`, outlineOffset: 3 },
       }}
     >
-      <Box component="span" sx={{ mt: day.dots ? -0.5 : 0 }}>{day.day}</Box>
+      <Box component="span" sx={{ mt: day.dots ? -0.75 : 0 }}>{day.day}</Box>
       <Dots day={day} selected={selected} />
     </ButtonBase>
   );
