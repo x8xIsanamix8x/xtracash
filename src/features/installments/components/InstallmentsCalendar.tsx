@@ -20,7 +20,7 @@ import {
   type CalendarStatus,
   type MonthKey,
 } from "../calendar";
-import { calendarBlue, calendarColors } from "./calendarStyles";
+import { calendarColors, calendarSelectedBlue } from "./calendarStyles";
 import { visuallyHidden } from "./InstallmentSchedule";
 
 const { color } = homeVisualTokens;
@@ -34,14 +34,25 @@ const weekdays = [
   { short: "S", name: "sábado" },
 ] as const;
 
+/**
+ * Puntos de 4 px separados 3 px, como en Figma (`dots`). Van en un solo SVG para que, al caer en
+ * medio píxel, los tres se dibujen igual (con cajas sueltas el del medio se veía más chico).
+ */
+function DotRow({ count, fill }: Readonly<{ count: number; fill: string }>) {
+  const width = count * 4 + (count - 1) * 3;
+  return (
+    <svg aria-hidden="true" focusable="false" height="4" viewBox={`0 0 ${width} 4`} width={width}>
+      {Array.from({ length: count }, (_, index) => <circle cx={2 + index * 7} cy="2" fill={fill} key={index} r="2" />)}
+    </svg>
+  );
+}
+
 function Dots({ day, selected }: Readonly<{ day: CalendarDay; selected: boolean }>) {
   if (day.dots === 0) return null;
   const dotColor = selected ? color.white : color.navy;
   return (
-    <Stack aria-hidden="true" direction="row" spacing="2px" sx={{ position: "absolute", bottom: 4, alignItems: "center" }}>
-      {Array.from({ length: day.dots }, (_, index) => (
-        <Box key={index} sx={{ width: 3, height: 3, borderRadius: "50%", bgcolor: dotColor, opacity: 0.75 }} />
-      ))}
+    <Stack aria-hidden="true" direction="row" spacing="2px" sx={{ position: "absolute", bottom: 3, alignItems: "center", lineHeight: 0 }}>
+      <DotRow count={day.dots} fill={dotColor} />
       {day.more && (
         <Typography component="span" sx={{ color: dotColor, fontSize: "0.5rem", fontWeight: 800, lineHeight: 1 }}>+</Typography>
       )}
@@ -59,6 +70,8 @@ function DayButton({ day, selected, onSelect }: Readonly<{ day: CalendarDay; sel
   }
 
   const palette = day.status ? calendarColors[day.status] : null;
+  // Figma: el seleccionado es azul con un borde de 3 px por dentro del color del estado (el mismo del círculo).
+  const selectedRing = !palette ? calendarSelectedBlue : palette.dashed || day.status === "late" || day.status === "overdue" ? palette.ring : palette.fill;
   return (
     <ButtonBase
       aria-label={dayAccessibleName(day)}
@@ -67,18 +80,18 @@ function DayButton({ day, selected, onSelect }: Readonly<{ day: CalendarDay; sel
       sx={{
         position: "relative",
         justifySelf: "center",
-        width: 36,
-        height: 36,
+        width: 40,
+        height: 40,
         borderRadius: "50%",
-        bgcolor: selected ? calendarBlue : palette?.fill ?? "transparent",
+        bgcolor: selected ? calendarSelectedBlue : palette?.fill ?? "transparent",
         color: selected ? color.white : palette?.text ?? color.navy,
-        border: palette?.dashed && !selected ? `1.5px dashed ${palette.ring}` : "none",
-        boxShadow: selected ? `0 0 0 2px ${color.white}, 0 0 0 4px ${palette?.ring ?? calendarBlue}` : "none",
+        boxSizing: "border-box",
+        border: selected ? `3px solid ${selectedRing}` : palette?.dashed ? `1.5px dashed ${palette.ring}` : "none",
         fontSize: "0.875rem",
         fontWeight: day.isToday || selected ? 800 : 500,
         textDecoration: day.isToday && !selected ? "underline" : "none",
         textUnderlineOffset: 3,
-        "&:focus-visible": { outline: `3px solid ${calendarBlue}`, outlineOffset: 3 },
+        "&:focus-visible": { outline: `3px solid ${calendarSelectedBlue}`, outlineOffset: 3 },
       }}
     >
       <Box component="span" sx={{ mt: day.dots ? -0.5 : 0 }}>{day.day}</Box>
@@ -139,8 +152,8 @@ function MonthPicker({
                   textTransform: "none",
                   fontWeight: 600,
                   color: current ? color.white : color.navy,
-                  bgcolor: current ? calendarBlue : "transparent",
-                  "&:hover": { bgcolor: current ? calendarBlue : "#F0F2FD" },
+                  bgcolor: current ? calendarSelectedBlue : "transparent",
+                  "&:hover": { bgcolor: current ? calendarSelectedBlue : "#F0F2FD" },
                 }}
               >
                 {name.slice(0, 3)}
@@ -235,9 +248,9 @@ export function InstallmentsCalendar({
           {legend.map((status) => <LegendItem key={status} status={status} />)}
         </Stack>
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-          <Stack aria-hidden="true" direction="row" spacing="2px">
-            {[0, 1, 2].map((index) => <Box key={index} sx={{ width: 3, height: 3, borderRadius: "50%", bgcolor: color.neutral }} />)}
-          </Stack>
+          <Box sx={{ display: "flex", lineHeight: 0 }}>
+            <DotRow count={3} fill="#8C8C8C" />
+          </Box>
           <Typography component="span" sx={{ color: color.navy, fontSize: "0.6875rem" }}>Varias cuotas el mismo día</Typography>
         </Stack>
       </Stack>
