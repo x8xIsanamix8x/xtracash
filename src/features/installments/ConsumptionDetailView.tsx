@@ -52,6 +52,7 @@ function scrollToPaymentOptions() {
 function usePaymentSection(
   consumptionId: string,
   viewModel: ConsumptionDetailViewModel | null,
+  variant: "standard" | "marketplace",
 ) {
   const paymentData = usePaymentData(consumptionId);
   const { paymentSelections, setPaymentSelection } = useInstallmentsCache();
@@ -106,7 +107,7 @@ function usePaymentSection(
           hasPaymentInReview={viewModel.hasPaymentInReview}
           onSelectionChange={select}
           selection={selection}
-          variant={viewModel && !viewModel.isPaid ? "marketplace" : "standard"}
+          variant={variant}
         />
       );
     }
@@ -143,7 +144,7 @@ export function ConsumptionDetailView({ consumptionId, variant = "standard" }: R
   const router = useRouter();
   const detail = useConsumptionDetail(consumptionId);
   const viewModel = detail.status === "ready" ? createConsumptionDetailViewModel(detail.data) : null;
-  const payment = usePaymentSection(consumptionId, viewModel);
+  const payment = usePaymentSection(consumptionId, viewModel, variant);
 
   if (detail.status === "error" && detail.error === "not_found") notFound();
 
