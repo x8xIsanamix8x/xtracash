@@ -203,7 +203,7 @@ export function PaymentOptions({
           <Button
             component={Link}
             fullWidth
-            href={`/installments/${consumptionId}/payment?${paymentSelectionToQuery(selection)}`}
+            href={`/installments/${encodeURIComponent(consumptionId)}/payment?${paymentSelectionToQuery(selection)}`}
             sx={pillButton}
             variant="contained"
           >
