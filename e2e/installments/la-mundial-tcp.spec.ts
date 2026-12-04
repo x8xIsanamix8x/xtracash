@@ -46,7 +46,7 @@ test.describe("La Mundial de Seguros · Tema dinámico, logo y flujo TCP", () =>
     await expect(page.locator("html")).toHaveAttribute("data-brand", "la-mundial");
 
     const headerImg = page.locator("header img").first();
-    await expect(headerImg).toHaveAttribute("src", /la-mundial-logo\.svg/);
+    await expect(headerImg).toHaveAttribute("src", /la-mundial-isotipo\.png/);
 
     const ctaBg = await page
       .getByRole("link", { name: "Usar mi disponible" })

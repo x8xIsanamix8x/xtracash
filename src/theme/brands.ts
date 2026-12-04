@@ -41,6 +41,11 @@ export type BrandLogoConfig = Readonly<{
   width: number;
   height: number;
   appName: string;
+  full?: Readonly<{
+    src: string;
+    width: number;
+    height: number;
+  }>;
 }>;
 
 export type BrandThemeConfig = Readonly<{
@@ -116,11 +121,16 @@ export const brandThemes: Readonly<Record<BrandId, BrandThemeConfig>> = {
     id: "la-mundial",
     fontFamily: 'var(--font-poppins), "Poppins", Arial, Helvetica, sans-serif',
     logo: {
-      src: "/brands/la-mundial-logo.svg",
+      src: "/brands/la-mundial-isotipo.png",
       alt: "La Mundial de Seguros",
       width: 30,
-      height: 30,
+      height: 16,
       appName: "La Mundial de Seguros",
+      full: {
+        src: "/brands/la-mundial-logo.png",
+        width: 160,
+        height: 93,
+      },
     },
     color: {
       navy: "#00224F",

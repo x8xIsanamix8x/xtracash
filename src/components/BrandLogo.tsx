@@ -8,18 +8,21 @@ type BrandLogoProps = Readonly<{
   priority?: boolean;
   size?: number;
   decorative?: boolean;
+  variant?: "isotipo" | "full";
 }>;
 
 export function BrandLogo({
   priority = false,
   size,
   decorative = true,
+  variant = "isotipo",
 }: BrandLogoProps) {
   const { brand } = useBrandTheme();
-  const width = size ?? brand.logo.width;
+  const asset = variant === "full" && brand.logo.full ? brand.logo.full : brand.logo;
+  const width = size ?? asset.width;
   const height = size
-    ? Math.round((size / brand.logo.width) * brand.logo.height)
-    : brand.logo.height;
+    ? Math.round((size / asset.width) * asset.height)
+    : asset.height;
 
   return (
     <Image
@@ -27,7 +30,7 @@ export function BrandLogo({
       aria-hidden={decorative ? "true" : undefined}
       height={height}
       priority={priority}
-      src={brand.logo.src}
+      src={asset.src}
       style={{ objectFit: "contain" }}
       width={width}
     />
