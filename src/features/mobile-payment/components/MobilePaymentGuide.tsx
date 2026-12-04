@@ -25,7 +25,8 @@ import {
   useMediaQuery,
 } from "@mui/material";
 
-import { themeTokens } from "@/theme/tokens";
+import { BrandLogo } from "@/components/BrandLogo";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import { financingGuideRanges, paymentGuideSteps, tcpGuideSteps, tcpGuideTerms } from "../financingGuide";
 import { hasSeenPaymentGuide, markPaymentGuideSeen } from "../paymentGuidePreference";
 
@@ -36,6 +37,10 @@ type MobilePaymentGuideProps = Readonly<{
 }>;
 
 export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: MobilePaymentGuideProps) {
+  const { brand, brandId } = useBrandTheme();
+  const isDefault = brandId === "default";
+  const highlightAccent = isDefault ? "#FFB36B" : "#93C5FD";
+  const ctaHoverBg = isDefault ? "#FF9638" : brand.color.ctaHoverBg;
   const [open, setOpen] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -110,7 +115,9 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
             height: 740,
             maxHeight: "calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))",
             borderRadius: "2rem", bgcolor: "secondary.main", color: "common.white",
-            backgroundImage: "radial-gradient(ellipse at top left, rgba(60, 68, 209, 0.4), transparent 60%)",
+            backgroundImage: isDefault
+              ? "radial-gradient(ellipse at top left, rgba(60, 68, 209, 0.4), transparent 60%)"
+              : "radial-gradient(ellipse at top left, rgba(13, 110, 253, 0.28), transparent 60%)",
             overflow: "hidden",
             "& .MuiButtonBase-root:focus-visible": { outline: "2px solid #fff", outlineOffset: 2 },
           } },
@@ -123,9 +130,21 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
         <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", px: 2.5, pt: 1.5, pb: 1 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
             <Box sx={{ display: "grid", placeItems: "center", width: 32, height: 36, borderRadius: 2, bgcolor: "common.white" }}>
-              <Image alt="" height={28} src="/entry/isotipo-impulsa.png" width={24} style={{ objectFit: "contain" }} />
+              {isDefault ? (
+                <Image alt="" height={28} src="/entry/isotipo-impulsa.png" width={24} style={{ objectFit: "contain" }} />
+              ) : (
+                <BrandLogo size={24} />
+              )}
             </Box>
-            <Typography sx={{ fontSize: 14, fontWeight: 800 }}>Impúlsate <Box component="span" sx={{ color: "#FFB36B" }}>Móvil</Box></Typography>
+            <Typography sx={{ fontSize: 14, fontWeight: 800 }}>
+              {isDefault ? (
+                <>
+                  Impúlsate <Box component="span" sx={{ color: highlightAccent }}>Móvil</Box>
+                </>
+              ) : (
+                brand.logo.appName
+              )}
+            </Typography>
           </Stack>
           <IconButton aria-label="Cerrar guía de Pago Móvil" onClick={closeGuide} sx={{ color: "common.white" }}>
             <CloseRounded />
@@ -148,7 +167,7 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
           }}
           sx={{ px: { xs: 2.5, sm: 3 }, pt: "8px !important", pb: 1, touchAction: "pan-y" }}
         >
-          <Typography sx={{ color: "#FFB36B", fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textAlign: "center", textTransform: "uppercase" }}>
+          <Typography sx={{ color: highlightAccent, fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textAlign: "center", textTransform: "uppercase" }}>
             {stepIndex === 0 ? "Un impulso para tus planes" : stepIndex === 1 ? "Te lo explico paso a paso" : "Tu mascota te acompaña"}
           </Typography>
           <Typography
@@ -173,7 +192,7 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
                 width={1254}
               />
               {stepIndex === 0 && !isTcp && (
-                <Box sx={{ position: "absolute", top: 8, right: -8, width: 64, height: 64, display: "grid", placeContent: "center", borderRadius: "50%", bgcolor: themeTokens.color.accent, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", transform: "rotate(9deg)", textAlign: "center" }}>
+                <Box sx={{ position: "absolute", top: 8, right: -8, width: 64, height: 64, display: "grid", placeContent: "center", borderRadius: "50%", bgcolor: brand.color.accent, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", transform: "rotate(9deg)", textAlign: "center" }}>
                   <Typography sx={{ fontWeight: 900, fontSize: 24, lineHeight: 1 }}>0%</Typography>
                   <Typography sx={{ fontSize: 10, fontWeight: 700 }}>intereses</Typography>
                 </Box>
@@ -235,7 +254,7 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
                 Busca el monto que necesitas · Referencia en USD
               </Typography>
               <Box sx={{ overflow: "hidden", bgcolor: "common.white", borderRadius: 3 }}>
-                <Table aria-label="Plazos según el monto solicitado" size="small" sx={{ tableLayout: "fixed", "& th, & td": { px: 1.25, py: 1.25, fontSize: 12, color: "secondary.main", borderColor: "#EEEDF6" }, "& th": { fontWeight: 800, bgcolor: "#F0EFFF" }, "& tr:last-child td": { borderBottom: 0 } }}>
+                <Table aria-label="Plazos según el monto solicitado" size="small" sx={{ tableLayout: "fixed", "& th, & td": { px: 1.25, py: 1.25, fontSize: 12, color: "secondary.main", borderColor: "#EEEDF6" }, "& th": { fontWeight: 800, bgcolor: brand.color.surfaceTint }, "& tr:last-child td": { borderBottom: 0 } }}>
                   <TableHead><TableRow>
                     <TableCell sx={{ width: "56%" }}>Monto en USD</TableCell>
                     <TableCell align="center">Cuotas</TableCell>
@@ -262,7 +281,7 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
               <Stack component="ul" spacing={1.25} sx={{ mt: 2, mb: 0, p: 0, listStyle: "none" }}>
                 {["El monto y la comisión de tu pago", "Tus cuotas y sus fechas de vencimiento", "El plazo y los intereses de tu plan"].map((label) => (
                   <Stack component="li" direction="row" spacing={1} key={label} sx={{ alignItems: "center" }}>
-                    <CheckCircleOutlineRounded aria-hidden="true" sx={{ color: "#FFB36B", fontSize: 20 }} />
+                    <CheckCircleOutlineRounded aria-hidden="true" sx={{ color: highlightAccent, fontSize: 20 }} />
                     <Typography sx={{ fontSize: 13 }}>{label}</Typography>
                   </Stack>
                 ))}
@@ -280,7 +299,7 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
           <Stack direction="row" sx={{ justifyContent: "center" }} aria-label={`Paso ${stepIndex + 1} de ${steps.length}`}>
             {steps.map((item, index) => (
               <IconButton aria-label={`Ir al paso ${index + 1}: ${item.title}`} aria-current={index === stepIndex ? "step" : undefined} key={item.title} onClick={() => setStepIndex(index)} sx={{ color: "common.white" }}>
-                <Box sx={{ width: index === stepIndex ? 22 : 7, height: 7, borderRadius: 8, bgcolor: index === stepIndex ? themeTokens.color.accent : "rgba(255,255,255,0.35)" }} />
+                <Box sx={{ width: index === stepIndex ? 22 : 7, height: 7, borderRadius: 8, bgcolor: index === stepIndex ? brand.color.ctaBg : "rgba(255,255,255,0.35)" }} />
               </IconButton>
             ))}
           </Stack>
@@ -290,7 +309,19 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
                 <ArrowBackRounded />
               </IconButton>
             )}
-            <Button fullWidth onClick={isLastStep ? closeGuide : () => changeStep(1)} endIcon={isLastStep ? undefined : <ArrowForwardRounded />} variant="contained" sx={{ bgcolor: themeTokens.color.accent, color: "secondary.main", borderRadius: 8, fontWeight: 800, "&:hover": { bgcolor: "#FF9638" } }}>
+            <Button
+              fullWidth
+              onClick={isLastStep ? closeGuide : () => changeStep(1)}
+              endIcon={isLastStep ? undefined : <ArrowForwardRounded />}
+              variant="contained"
+              sx={{
+                bgcolor: brand.color.ctaBg,
+                color: isDefault ? "secondary.main" : brand.color.onDark,
+                borderRadius: 8,
+                fontWeight: 800,
+                "&:hover": { bgcolor: ctaHoverBg },
+              }}
+            >
               {isLastStep ? "Entendido, usar mi disponible" : stepIndex === 0 ? "Conoce tus plazos" : "Siguiente"}
             </Button>
           </Stack>

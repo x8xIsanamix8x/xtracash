@@ -15,6 +15,7 @@ import {
 
 import { AppBackButton } from "@/components/AppBackButton";
 import { AppBottomNavigation } from "@/components/AppBottomNavigation";
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   SignOutDialog,
   type SessionStatus,
@@ -27,7 +28,7 @@ import { PwaInstallCard } from "@/features/pwa/PwaInstallCard";
 import { MasterOnboardingProfileCard, resetMasterOnboardingPrompt } from "@/features/master-onboarding";
 import { getAccountSummary } from "@/features/home/services/accountSummary";
 import type { OnboardingMasterProgress } from "@/features/home/types";
-import { themeTokens } from "@/theme/tokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { PersonalInformation } from "./components/PersonalInformation";
 import { ProfileState } from "./components/ProfileState";
@@ -57,6 +58,7 @@ export function ProfileView({ biometricEnabled = false, initialTab = "informatio
   initialTab?: ProfileTab;
 }>) {
   const router = useRouter();
+  const { brand, brandId, resetBrand } = useBrandTheme();
   const showBiometricAccess = biometricEnabled;
   const [status, setStatus] = useState<ProfileStatus>("loading");
   const [personalInfo, setPersonalInfo] = useState<ProfilePersonalInfo | null>(
@@ -178,6 +180,7 @@ export function ProfileView({ biometricEnabled = false, initialTab = "informatio
       await forgetPushSubscriptionOnSignOut();
       await signOut(controller.signal);
       resetMasterOnboardingPrompt();
+      resetBrand();
       router.replace("/");
     } catch {
       if (!controller.signal.aborted) {
@@ -222,7 +225,7 @@ export function ProfileView({ biometricEnabled = false, initialTab = "informatio
                 outline: "none",
                 borderRadius: 1,
                 "&:focus-visible": {
-                  outline: `3px solid ${themeTokens.color.focus}`,
+                  outline: `3px solid ${brand.color.focus}`,
                   outlineOffset: 3,
                 },
               }}
@@ -237,18 +240,22 @@ export function ProfileView({ biometricEnabled = false, initialTab = "informatio
                 display: "grid",
                 placeItems: "center",
                 borderRadius: "50%",
-                bgcolor: "#ECEBFF",
+                bgcolor: brandId === "default" ? "#ECEBFF" : brand.color.neutralSurface,
               }}
             >
-              <Image
-                alt=""
-                aria-hidden="true"
-                height={32}
-                priority
-                src="/entry/isotipo-impulsa.png"
-                style={{ objectFit: "contain" }}
-                width={26}
-              />
+              {brandId === "default" ? (
+                <Image
+                  alt=""
+                  aria-hidden="true"
+                  height={32}
+                  priority
+                  src="/entry/isotipo-impulsa.png"
+                  style={{ objectFit: "contain" }}
+                  width={26}
+                />
+              ) : (
+                <BrandLogo priority />
+              )}
             </Box>
           </Stack>
 

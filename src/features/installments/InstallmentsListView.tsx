@@ -8,8 +8,9 @@ import {
   TaskAltRounded,
 } from "@mui/icons-material";
 import { Button, Skeleton, Stack } from "@mui/material";
+import { darken } from "@mui/material/styles";
 
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { getCaracasCalendarDate } from "./calendarDate";
 import {
@@ -26,7 +27,7 @@ import { calendarBlue } from "./components/calendarStyles";
 import { DayInstallments } from "./components/DayInstallments";
 import { InstallmentsCalendar } from "./components/InstallmentsCalendar";
 import { InstallmentsHeader } from "./components/InstallmentsHeader";
-import { pillButton, StateCard } from "./components/StateCard";
+import { getPillButtonSx, StateCard } from "./components/StateCard";
 import { InstallmentsScreen } from "./components/InstallmentsScreen";
 import { useInstallmentsOverview } from "./InstallmentsProvider";
 import type { FinancingSchedule } from "./types";
@@ -36,6 +37,8 @@ const reducedMotion = {
 } as const;
 
 function ListSkeleton() {
+  const { brand } = useBrandTheme();
+
   return (
     <Stack aria-busy="true" aria-label="Cargando tus cuotas" role="status" spacing={1.5}>
       {[0, 1].map((key) => (
@@ -44,7 +47,7 @@ function ListSkeleton() {
           aria-hidden="true"
           height={104}
           key={key}
-          sx={{ borderRadius: `${homeVisualTokens.radius.card}px`, ...reducedMotion }}
+          sx={{ borderRadius: `${brand.radius.card}px`, ...reducedMotion }}
           variant="rounded"
         />
       ))}
@@ -53,7 +56,9 @@ function ListSkeleton() {
 }
 
 export function InstallmentsListView({ variant = "standard" }: Readonly<{ variant?: "standard" | "marketplace" }>) {
+  const { brand } = useBrandTheme();
   const overview = useInstallmentsOverview();
+  const pillSx = getPillButtonSx(brand.color.installmentsPrimary);
 
   const content = (() => {
     if (overview.status === "loading") return <ListSkeleton />;
@@ -65,7 +70,7 @@ export function InstallmentsListView({ variant = "standard" }: Readonly<{ varian
             <Button
               onClick={overview.retry}
               startIcon={<ReplayRounded />}
-              sx={pillButton}
+              sx={pillSx}
               variant="contained"
             >
               Reintentar
@@ -84,7 +89,7 @@ export function InstallmentsListView({ variant = "standard" }: Readonly<{ varian
       return (
         <StateCard
           action={(
-            <Button component={Link} href={variant === "marketplace" ? "/marketplace" : "/home"} sx={pillButton} variant="contained">
+            <Button component={Link} href={variant === "marketplace" ? "/marketplace" : "/home"} sx={pillSx} variant="contained">
               {variant === "marketplace" ? "Volver al catálogo" : "Volver al inicio"}
             </Button>
           )}
@@ -108,26 +113,32 @@ export function InstallmentsListView({ variant = "standard" }: Readonly<{ varian
   );
 }
 
-const secondaryButton = {
-  minHeight: 50,
-  borderRadius: 99,
-  borderColor: "#E3E3E8",
-  bgcolor: "#F8F8FA",
-  color: calendarBlue,
-  fontSize: "1rem",
-  fontWeight: 800,
-  textTransform: "none",
-  boxShadow: "0 1px 2px rgba(0,0,0,.14)",
-  "&:hover": { borderColor: "#D5D5DC", bgcolor: "#F4F4F7" },
-} as const;
-
 /** SPEC-10: cuotas del día arriba, calendario y botones (Figma `mis_cuotas_v2`). */
 function InstallmentsCalendarPanel({
   schedules,
   variant,
 }: Readonly<{ schedules: readonly FinancingSchedule[]; variant: "standard" | "marketplace" }>) {
+  const { brand, brandId } = useBrandTheme();
+  const actionBlue = variant === "marketplace" ? calendarBlue : brand.color.calendarBlue;
+  const secondaryButton = {
+    minHeight: 50,
+    borderRadius: 99,
+    borderColor: "#E3E3E8",
+    bgcolor: "#F8F8FA",
+    color: actionBlue,
+    fontSize: "1rem",
+    fontWeight: 800,
+    textTransform: "none",
+    boxShadow: "0 1px 2px rgba(0,0,0,.14)",
+    "&:hover": { borderColor: "#D5D5DC", bgcolor: "#F4F4F7" },
+  } as const;
+
   const [today] = useState(() => getCaracasCalendarDate());
-  const entries = useMemo(() => createCalendarEntries(schedules, today), [schedules, today]);
+  const allowPartialMora = variant === "standard" && brandId === "la-mundial";
+  const entries = useMemo(
+    () => createCalendarEntries(schedules, today, { allowPartialMora }),
+    [schedules, today, allowPartialMora],
+  );
   const byDate = useMemo(() => groupByDate(entries), [entries]);
   const years = useMemo(() => selectableYears(entries, today), [entries, today]);
   const [selected, setSelected] = useState(() => getInitialDate(entries, today));
@@ -153,7 +164,16 @@ function InstallmentsCalendarPanel({
             <Button
               component={Link}
               href={summary.primaryAction.href}
-              sx={{ minHeight: 50, borderRadius: 99, bgcolor: calendarBlue, fontSize: "1rem", fontWeight: 800, textTransform: "none", boxShadow: "none", "&:hover": { bgcolor: "#2148D2", boxShadow: "none" } }}
+              sx={{
+                minHeight: 50,
+                borderRadius: 99,
+                bgcolor: actionBlue,
+                fontSize: "1rem",
+                fontWeight: 800,
+                textTransform: "none",
+                boxShadow: "none",
+                "&:hover": { bgcolor: darken(actionBlue, 0.12), boxShadow: "none" },
+              }}
               variant="contained"
             >
               {summary.primaryAction.label}

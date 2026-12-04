@@ -1,8 +1,10 @@
+"use client";
+
 import { Box, Stack, Typography } from "@mui/material";
 
 import { StatusLabel } from "@/features/home/components/ConsumptionCard";
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
 import { PaymentPurposeIcon } from "@/features/payment-purpose/PaymentPurposeIcon";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import type { ConsumptionDetailViewModel } from "../presentation";
 
@@ -15,14 +17,17 @@ type ConsumptionSummaryProps = Readonly<{
 
 /** Cabecera del consumo: concepto, cuotas, estado y capital pendiente. */
 export function ConsumptionSummary({ header, variant = "standard" }: ConsumptionSummaryProps) {
+  const { brand } = useBrandTheme();
+  const primary = variant === "marketplace" ? installmentsPrimary : brand.color.installmentsPrimary;
+
   return (
     <Box
       component="section"
       aria-label={`Resumen de ${header.label}`}
       sx={{
         p: variant === "marketplace" ? 1.5 : 2,
-        borderRadius: `${homeVisualTokens.radius.card}px`,
-        bgcolor: variant === "marketplace" ? "#F1F1F1" : homeVisualTokens.color.neutralSurface,
+        borderRadius: `${brand.radius.card}px`,
+        bgcolor: variant === "marketplace" ? "#F1F1F1" : brand.color.neutralSurface,
         border: variant === "marketplace" ? "1px solid #D7D7D7" : "none",
       }}
     >
@@ -37,8 +42,8 @@ export function ConsumptionSummary({ header, variant = "standard" }: Consumption
               display: "grid",
               placeItems: "center",
               borderRadius: "50%",
-              bgcolor: homeVisualTokens.color.lavenderAlt,
-              color: installmentsPrimary,
+              bgcolor: brand.color.lavenderAlt,
+              color: primary,
             }}
           >
             <PaymentPurposeIcon iconId={header.icon} sx={{ fontSize: variant === "marketplace" ? 24 : 28 }} />
@@ -46,11 +51,11 @@ export function ConsumptionSummary({ header, variant = "standard" }: Consumption
           <Stack spacing={0.25} sx={{ minWidth: 0, flex: 1 }}>
             <Typography
               component="h2"
-              sx={{ color: homeVisualTokens.color.navy, fontWeight: 700, overflowWrap: "anywhere" }}
+              sx={{ color: brand.color.navy, fontWeight: 700, overflowWrap: "anywhere" }}
             >
               {header.label}
             </Typography>
-            <Typography sx={{ color: variant === "marketplace" ? "#171717" : homeVisualTokens.color.neutral, fontSize: variant === "marketplace" ? "0.88rem" : "0.8125rem" }}>
+            <Typography sx={{ color: variant === "marketplace" ? "#171717" : brand.color.neutral, fontSize: variant === "marketplace" ? "0.88rem" : "0.8125rem" }}>
               {header.installmentsSummary}
             </Typography>
           </Stack>
@@ -58,12 +63,12 @@ export function ConsumptionSummary({ header, variant = "standard" }: Consumption
         </Stack>
 
         <Box>
-            <Typography sx={{ color: homeVisualTokens.color.neutral, fontSize: "0.8125rem" }}>
+          <Typography sx={{ color: brand.color.neutral, fontSize: "0.8125rem" }}>
             Capital pendiente
           </Typography>
           <Typography
             sx={{
-              color: homeVisualTokens.color.navy,
+              color: brand.color.navy,
               fontSize: variant === "marketplace" ? "1.55rem" : "1.5rem",
               fontWeight: 800,
               lineHeight: 1.2,

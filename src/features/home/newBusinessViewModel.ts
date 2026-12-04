@@ -41,6 +41,9 @@ export function createNewBusinessHomeViewModel(
   const hasDebt = hasPositiveAmount(data.debt.total.bs);
   const restricted = isSuspended || isBlocked;
   const needsInstallmentAction = restricted || hasBalanceDue || overdueConsumption || dueConsumption;
+  // TCP (La Mundial) no aplica bloqueo automático por cuotas vencidas: solo restringe la línea si está bloqueada o suspendida.
+  const isTcpBrand = data.brand === "la-mundial";
+  const primaryActionRestricted = isTcpBrand ? restricted : needsInstallmentAction;
 
   let status: HomeDashboardViewModel["status"];
   if (isSuspended) status = { label: "Línea suspendida", tone: "danger" };
@@ -88,10 +91,10 @@ export function createNewBusinessHomeViewModel(
     balance: {
       available: formatBolivars(data.balance.available.bs),
       totalCredit: formatBolivars(data.balance.totalCredit.bs),
-      primaryAction: needsInstallmentAction ? "reportInstallment" : "useAvailable",
+      primaryAction: primaryActionRestricted ? "reportInstallment" : "useAvailable",
       primaryActionLabel: isSuspended
         ? "Ver mis cuotas"
-        : needsInstallmentAction
+        : primaryActionRestricted
           ? "Pagar cuotas"
           : "Usar mi disponible",
       isRestricted: restricted,

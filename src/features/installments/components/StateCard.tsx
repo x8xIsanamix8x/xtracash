@@ -1,16 +1,20 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { Box, Card, CardContent, Stack, Typography } from "@mui/material";
 
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
-export const pillButton = {
-  minHeight: 48,
-  px: 3,
-  borderRadius: 99,
-  bgcolor: "#4637F5",
-  fontWeight: 600,
-  "&:hover, &:active": { bgcolor: "#4637F5" },
-} as const;
+export function getPillButtonSx(primaryColor: string, hoverColor = primaryColor) {
+  return {
+    minHeight: 48,
+    px: 3,
+    borderRadius: 99,
+    bgcolor: primaryColor,
+    fontWeight: 600,
+    "&:hover, &:active": { bgcolor: hoverColor },
+  } as const;
+}
 
 /** Tarjeta de estado de Cuotas: vacío, error o no encontrado. */
 export function StateCard({
@@ -24,14 +28,16 @@ export function StateCard({
   description: string;
   action: ReactNode;
 }>) {
+  const { brand } = useBrandTheme();
+
   return (
     <Card
       role="status"
       variant="outlined"
       sx={{
-        borderColor: homeVisualTokens.color.lavender,
-        borderRadius: `${homeVisualTokens.radius.card}px`,
-        bgcolor: homeVisualTokens.color.white,
+        borderColor: brand.color.lavender,
+        borderRadius: `${brand.radius.card}px`,
+        bgcolor: brand.color.white,
         boxShadow: "none",
       }}
     >
@@ -45,8 +51,8 @@ export function StateCard({
               display: "grid",
               placeItems: "center",
               borderRadius: "50%",
-              bgcolor: homeVisualTokens.color.surfaceTint,
-              color: homeVisualTokens.color.violet,
+              bgcolor: brand.color.surfaceTint,
+              color: brand.color.violet,
               "& svg": { fontSize: 36 },
             }}
           >
@@ -54,11 +60,11 @@ export function StateCard({
           </Box>
           <Typography
             component="h2"
-            sx={{ color: homeVisualTokens.color.navy, fontSize: "1.125rem", fontWeight: 600 }}
+            sx={{ color: brand.color.navy, fontSize: "1.125rem", fontWeight: 600 }}
           >
             {title}
           </Typography>
-          <Typography sx={{ color: homeVisualTokens.color.neutral }}>{description}</Typography>
+          <Typography sx={{ color: brand.color.neutral }}>{description}</Typography>
           {action}
         </Stack>
       </CardContent>

@@ -1,19 +1,20 @@
+"use client";
+
 import Link from "next/link";
 import { PriorityHighRounded, VerifiedRounded } from "@mui/icons-material";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
-import { installmentsPrimary } from "./ConsumptionSummary";
-import { pillButton } from "./StateCard";
-
-const { color } = homeVisualTokens;
+import { getPillButtonSx } from "./StateCard";
 
 export type ReportSummaryRow = Readonly<{ label: string; value: string }>;
 
 function Seal({ tone }: Readonly<{ tone: "success" | "error" }>) {
-  const main = tone === "success" ? color.positive : color.danger;
+  const { brand, brandId } = useBrandTheme();
+  const main = tone === "success" ? brand.color.positive : brand.color.danger;
+  const iconColor = tone === "success" && brandId === "default" ? brand.color.navy : brand.color.white;
   return (
     <Box
       aria-hidden="true"
@@ -34,7 +35,7 @@ function Seal({ tone }: Readonly<{ tone: "success" | "error" }>) {
           placeItems: "center",
           borderRadius: "50%",
           bgcolor: tone === "success" ? main : alpha(main, 0.9),
-          color: tone === "success" ? color.navy : color.white,
+          color: iconColor,
         }}
       >
         {tone === "success"
@@ -46,6 +47,7 @@ function Seal({ tone }: Readonly<{ tone: "success" | "error" }>) {
 }
 
 function SummaryTable({ rows }: Readonly<{ rows: readonly ReportSummaryRow[] }>) {
+  const { brand } = useBrandTheme();
   return (
     <Box
       component="dl"
@@ -54,8 +56,8 @@ function SummaryTable({ rows }: Readonly<{ rows: readonly ReportSummaryRow[] }>)
         m: 0,
         px: 2,
         py: 1,
-        borderRadius: `${homeVisualTokens.radius.card}px`,
-        bgcolor: color.white,
+        borderRadius: `${brand.radius.card}px`,
+        bgcolor: brand.color.white,
       }}
     >
       {rows.map((row, index) => (
@@ -66,15 +68,15 @@ function SummaryTable({ rows }: Readonly<{ rows: readonly ReportSummaryRow[] }>)
           sx={{
             py: 0.75,
             justifyContent: "space-between",
-            borderTop: index === 0 ? 0 : `1px solid ${alpha(color.navy, 0.12)}`,
+            borderTop: index === 0 ? 0 : `1px solid ${alpha(brand.color.navy, 0.12)}`,
           }}
         >
-          <Typography component="dt" sx={{ color: color.navy, fontSize: "0.875rem", fontWeight: 400 }}>
+          <Typography component="dt" sx={{ color: brand.color.navy, fontSize: "0.875rem", fontWeight: 400 }}>
             {row.label}
           </Typography>
           <Typography
             component="dd"
-            sx={{ m: 0, color: color.navy, fontSize: "0.875rem", fontWeight: 600, textAlign: "right", overflowWrap: "anywhere" }}
+            sx={{ m: 0, color: brand.color.navy, fontSize: "0.875rem", fontWeight: 600, textAlign: "right", overflowWrap: "anywhere" }}
           >
             {row.value}
           </Typography>
@@ -84,10 +86,12 @@ function SummaryTable({ rows }: Readonly<{ rows: readonly ReportSummaryRow[] }>)
   );
 }
 
-const secondaryButton = { minHeight: 48, borderRadius: 99, color: color.navy, fontSize: "1rem", fontWeight: 600 } as const;
-
 /** Figma 18: "¡Pago reportado!" con el resumen del reporte. */
 export function ReportSuccess({ rows }: Readonly<{ rows: readonly ReportSummaryRow[] }>) {
+  const { brand } = useBrandTheme();
+  const pillSx = getPillButtonSx(brand.color.installmentsPrimary);
+  const secondaryButton = { minHeight: 48, borderRadius: 99, color: brand.color.navy, fontSize: "1rem", fontWeight: 600 } as const;
+
   return (
     <Stack component="section" aria-labelledby="report-success-title" spacing={2} sx={{ alignItems: "center", textAlign: "center" }}>
       <Seal tone="success" />
@@ -95,20 +99,20 @@ export function ReportSuccess({ rows }: Readonly<{ rows: readonly ReportSummaryR
         <Typography
           component="h2"
           id="report-success-title"
-          sx={{ color: color.navy, fontSize: "1.75rem", fontWeight: 700 }}
+          sx={{ color: brand.color.navy, fontSize: "1.75rem", fontWeight: 700 }}
         >
           ¡Pago reportado!
         </Typography>
-        <Typography sx={{ color: color.navy, fontSize: "0.9375rem" }}>
+        <Typography sx={{ color: brand.color.navy, fontSize: "0.9375rem" }}>
           Tu reporte fue enviado correctamente y será validado por el equipo.
         </Typography>
       </Box>
       <SummaryTable rows={rows} />
-      <Typography sx={{ color: color.neutral, fontSize: "0.8125rem" }}>
+      <Typography sx={{ color: brand.color.neutral, fontSize: "0.8125rem" }}>
         Tu cuota aparecerá como “En revisión” hasta que el pago sea aprobado.
       </Typography>
       <Stack spacing={1} sx={{ width: "100%" }}>
-        <Button component={Link} fullWidth href="/installments" sx={pillButton} variant="contained">
+        <Button component={Link} fullWidth href="/installments" sx={pillSx} variant="contained">
           Ver mis cuotas
         </Button>
         <Button component={Link} fullWidth href="/home" sx={secondaryButton}>
@@ -138,6 +142,10 @@ export function ReportFailure({
   onRetry,
   supportHref,
 }: ReportFailureProps) {
+  const { brand } = useBrandTheme();
+  const pillSx = getPillButtonSx(brand.color.installmentsPrimary);
+  const secondaryButton = { minHeight: 48, borderRadius: 99, color: brand.color.navy, fontSize: "1rem", fontWeight: 600 } as const;
+
   return (
     <Stack
       component="section"
@@ -151,18 +159,18 @@ export function ReportFailure({
         <Typography
           component="h2"
           id="report-failure-title"
-          sx={{ color: color.navy, fontSize: "1.5rem", fontWeight: 700 }}
+          sx={{ color: brand.color.navy, fontSize: "1.5rem", fontWeight: 700 }}
         >
           No pudimos reportar tu pago
         </Typography>
-        <Typography sx={{ mt: 0.5, color: color.navy, fontSize: "0.9375rem" }}>{reason}</Typography>
+        <Typography sx={{ mt: 0.5, color: brand.color.navy, fontSize: "0.9375rem" }}>{reason}</Typography>
       </Box>
       {attemptedAmount && (
         <SummaryTable rows={[{ label: "Monto que intentaste reportar", value: attemptedAmount }]} />
       )}
       <Stack spacing={1} sx={{ width: "100%" }}>
         {canRetry && (
-          <Button fullWidth onClick={onRetry} sx={pillButton} variant="contained">
+          <Button fullWidth onClick={onRetry} sx={pillSx} variant="contained">
             Intentar nuevamente
           </Button>
         )}
@@ -171,7 +179,7 @@ export function ReportFailure({
             component={Link}
             fullWidth
             href={supportHref}
-            sx={{ ...secondaryButton, color: installmentsPrimary }}
+            sx={{ ...secondaryButton, color: brand.color.installmentsPrimary }}
           >
             Contactar a soporte
           </Button>

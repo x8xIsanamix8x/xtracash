@@ -4,14 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { CloudOffRounded, HourglassTopRounded, ReplayRounded, TaskAltRounded } from "@mui/icons-material";
+import { alpha } from "@mui/material/styles";
 import { Alert, Box, Button, Card, CardContent, CircularProgress, Skeleton, Stack } from "@mui/material";
 
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
 import { formatBolivars } from "@/features/home/presentation";
 import { APP_BOTTOM_NAVIGATION_HEIGHT } from "@/components/AppBottomNavigation";
 import { WalletAmount, WalletReportForm } from "@/features/marketplace/components/WalletInitialPayment";
 import type { WalletReport } from "@/features/marketplace/components/WalletInitialPayment";
 import { formatUsdt } from "@/features/marketplace/paymentPresentation";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import { getCaracasCalendarDate } from "./calendarDate";
 import {
   getPaymentSupportErrorMessage,
@@ -27,7 +28,7 @@ import { ReportForm } from "./components/ReportForm";
 import type { ExpectedAmount } from "./components/ReportForm";
 import { ReportFailure, ReportSuccess } from "./components/ReportResult";
 import type { ReportSummaryRow } from "./components/ReportResult";
-import { pillButton, StateCard } from "./components/StateCard";
+import { getPillButtonSx, StateCard } from "./components/StateCard";
 import {
   useConsumptionDetail,
   useInstallmentsCache,
@@ -40,6 +41,7 @@ import {
   normalizePaymentSelection,
   paymentBackLink,
   paymentSelectionToQuery,
+  supportsPartialAmountOption,
   type PaymentOrigin,
 } from "./paymentOptions";
 import { getWalletOffer } from "./paymentInstructions";
@@ -115,6 +117,8 @@ export function PaymentReportView({
   origin,
   walletRequested = false,
 }: PaymentReportViewProps) {
+  const { brand, brandId } = useBrandTheme();
+  const pillSx = getPillButtonSx(brand.color.installmentsPrimary);
   const router = useRouter();
   const detail = useConsumptionDetail(consumptionId);
   const todayData = usePaymentData(consumptionId);
@@ -209,12 +213,14 @@ export function PaymentReportView({
     notFound();
   }
 
-  const choices = todayQuote ? createPaymentChoices(todayQuote) : null;
+  const allowPartialAmount = todayQuote !== null && supportsPartialAmountOption(brandId, todayQuote);
+  const choices = todayQuote ? createPaymentChoices(todayQuote, { allowPartialAmount }) : null;
   const selection = choices
     ? normalizePaymentSelection(choices, requestedSelection ?? paymentSelections[consumptionId])
     : null;
-  // Solo con `?method=wallet` y si Core la ofrece para esta opción; si no, el reporte en bolívares.
-  const walletOffer = walletRequested && todayQuote && selection && todayData.status === "ready"
+  const isPartialAmount = selection?.option === "MONTO";
+  // Solo con `?method=wallet` y si Core la ofrece para esta opción (nunca en MONTO); si no, el reporte en bolívares.
+  const walletOffer = !isPartialAmount && walletRequested && todayQuote && selection && todayData.status === "ready"
     ? getWalletOffer(todayData.data.wallet, getSelectedOption(todayQuote, selection))
     : null;
   const instructionsHref = selection
@@ -239,7 +245,7 @@ export function PaymentReportView({
           ? { status: "error", retry: () => { setDatedQuote(null); setQuoteAttempt((n) => n + 1); } }
           : { status: "loading" };
   const expectedAmountBs = expected.status === "ready" ? expected.amountBs : null;
-  const amountInput = amountTouched
+  const amountInput = isPartialAmount || amountTouched
     ? values.amount
     : expectedAmountBs ? formatAmountInput(expectedAmountBs) : "";
   const documentInput = documentTouched ? values.payerDocument : profileDocument ?? "";
@@ -291,7 +297,8 @@ export function PaymentReportView({
       sourceBanks: todayData.data.sourceBanks,
       today,
       minDate,
-      expectedAmountBs,
+      expectedAmountBs: isPartialAmount ? null : expectedAmountBs,
+      isPartialAmount,
     });
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || receiptError) {
@@ -315,7 +322,9 @@ export function PaymentReportView({
       );
       setSuccessRows(createSuccessRows({
         consumptionLabel: detail.data.consumption.label,
-        installmentsLabel: formatReportedInstallments(option?.installments ?? []),
+        installmentsLabel: isPartialAmount
+          ? "Abono parcial"
+          : formatReportedInstallments(option?.installments ?? []),
         senderBank: formValues.senderBank,
         sourceBanks: todayData.data.sourceBanks,
         bankReference: formValues.bankReference,
@@ -456,7 +465,7 @@ export function PaymentReportView({
                 if (todayData.status === "error") todayData.retry();
               }}
               startIcon={<ReplayRounded />}
-              sx={pillButton}
+              sx={pillSx}
               variant="contained"
             >
               Reintentar
@@ -474,7 +483,7 @@ export function PaymentReportView({
       return (
         <StateCard
           action={(
-            <Button component={Link} href="/installments" sx={pillButton} variant="contained">
+            <Button component={Link} href="/installments" sx={pillSx} variant="contained">
               Ver mis cuotas
             </Button>
           )}
@@ -488,7 +497,7 @@ export function PaymentReportView({
       return (
         <StateCard
           action={(
-            <Button component={Link} href="/installments" sx={pillButton} variant="contained">
+            <Button component={Link} href="/installments" sx={pillSx} variant="contained">
               Ver mis cuotas
             </Button>
           )}
@@ -500,7 +509,9 @@ export function PaymentReportView({
     }
 
     const todayOption = getSelectedOption(todayData.data.quote, selection);
-    const payingLabel = createAmountBreakdown(option ?? todayOption!).description;
+    const payingLabel = isPartialAmount
+      ? "Abono parcial · comisiones → intereses → mora → capital"
+      : createAmountBreakdown(option ?? todayOption!).description;
 
     if (walletOffer) {
       const submitting = phase === "submitting";
@@ -528,7 +539,7 @@ export function PaymentReportView({
                   mx: { xs: -2, sm: -3 },
                   px: { xs: 2, sm: 3 },
                   py: 1.5,
-                  bgcolor: homeVisualTokens.color.surfaceTint,
+                  bgcolor: brand.color.surfaceTint,
                   boxShadow: "0 -10px 16px -14px rgba(23, 23, 23, .45)",
                 }}
               >
@@ -555,7 +566,7 @@ export function PaymentReportView({
                   component={Link}
                   fullWidth
                   href={detailHref}
-                  sx={{ minHeight: 44, borderRadius: 99, color: homeVisualTokens.color.navy, fontWeight: 600 }}
+                  sx={{ minHeight: 44, borderRadius: 99, color: brand.color.navy, fontWeight: 600 }}
                 >
                   Volver a cuotas
                 </Button>
@@ -572,9 +583,9 @@ export function PaymentReportView({
       <Card
         sx={{
           ...panelToBottomSx,
-          borderRadius: `${homeVisualTokens.radius.card}px`,
-          bgcolor: homeVisualTokens.color.white,
-          boxShadow: "0 8px 24px rgba(0, 0, 75, 0.08)",
+          borderRadius: `${brand.radius.card}px`,
+          bgcolor: brand.color.white,
+          boxShadow: `0 8px 24px ${alpha(brand.color.navy, 0.08)}`,
         }}
       >
         <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
@@ -588,6 +599,7 @@ export function PaymentReportView({
             expected={expected}
             focusRequest={focusRequest}
             header={viewModel.header}
+            isPartialAmount={isPartialAmount}
             minDate={minDate}
             onChange={change}
             onReceiptRemove={() => {

@@ -16,12 +16,17 @@ import {
   useMediaQuery,
 } from "@mui/material";
 
-import { themeTokens } from "@/theme/tokens";
+import { BrandLogo } from "@/components/BrandLogo";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { hasSeenInstallGuide, markInstallGuideSeen } from "./installGuidePreference";
 import { usePwaInstall } from "./PwaProvider";
 
 export function PwaInstallGuide({ autoOpen }: Readonly<{ autoOpen: boolean }>) {
+  const { brand, brandId } = useBrandTheme();
+  const isDefault = brandId === "default";
+  const highlightAccent = isDefault ? "#FFB36B" : "#93C5FD";
+  const ctaHoverBg = isDefault ? "#FF922E" : brand.color.ctaHoverBg;
   const { installAvailability } = usePwaInstall();
   const [open, setOpen] = useState(false);
   const preferenceCheckedRef = useRef(false);
@@ -65,7 +70,9 @@ export function PwaInstallGuide({ autoOpen }: Readonly<{ autoOpen: boolean }>) {
             borderRadius: "2rem",
             bgcolor: "secondary.main",
             color: "common.white",
-            backgroundImage: "radial-gradient(ellipse at top left, rgba(60, 68, 209, 0.4), transparent 60%)",
+            backgroundImage: isDefault
+              ? "radial-gradient(ellipse at top left, rgba(60, 68, 209, 0.4), transparent 60%)"
+              : "radial-gradient(ellipse at top left, rgba(13, 110, 253, 0.28), transparent 60%)",
             overflow: "hidden",
             "& .MuiButtonBase-root:focus-visible": { outline: "2px solid #fff", outlineOffset: 2 },
           },
@@ -79,10 +86,20 @@ export function PwaInstallGuide({ autoOpen }: Readonly<{ autoOpen: boolean }>) {
       >
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <Box sx={{ display: "grid", placeItems: "center", width: 32, height: 36, borderRadius: 2, bgcolor: "common.white" }}>
-            <Image alt="" height={28} src="/entry/isotipo-impulsa.png" width={24} style={{ objectFit: "contain" }} />
+            {isDefault ? (
+              <Image alt="" height={28} src="/entry/isotipo-impulsa.png" width={24} style={{ objectFit: "contain" }} />
+            ) : (
+              <BrandLogo size={24} />
+            )}
           </Box>
           <Typography sx={{ fontSize: 14, fontWeight: 800 }}>
-            Impúlsate <Box component="span" sx={{ color: "#FFB36B" }}>Móvil</Box>
+            {isDefault ? (
+              <>
+                Impúlsate <Box component="span" sx={{ color: highlightAccent }}>Móvil</Box>
+              </>
+            ) : (
+              brand.logo.appName
+            )}
           </Typography>
         </Stack>
         <IconButton aria-label="Cerrar aviso de instalación" onClick={closeGuide} sx={{ color: "common.white" }}>
@@ -91,7 +108,7 @@ export function PwaInstallGuide({ autoOpen }: Readonly<{ autoOpen: boolean }>) {
       </Stack>
 
       <DialogContent sx={{ px: { xs: 2.5, sm: 3 }, pt: "8px !important", pb: 1, textAlign: "center" }}>
-        <Typography sx={{ color: "#FFB36B", fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>
+        <Typography sx={{ color: highlightAccent, fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>
           Un acceso más rápido
         </Typography>
         <Typography
@@ -101,7 +118,7 @@ export function PwaInstallGuide({ autoOpen }: Readonly<{ autoOpen: boolean }>) {
           tabIndex={-1}
           sx={{ mt: 1.25, fontSize: { xs: "1.875rem", sm: "2rem" }, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1.08, textWrap: "balance", "&:focus": { outline: "none" }, "@media (max-height: 640px)": { fontSize: "1.5rem" } }}
         >
-          Instala Impúlsate Móvil
+          {isDefault ? "Instala Impúlsate Móvil" : `Instala ${brand.logo.appName}`}
         </Typography>
         <Box sx={{ width: "min(100%, 220px)", mx: "auto", my: 2.5, "@media (max-height: 640px)": { width: "min(100%, 140px)", my: 1.5 } }}>
           <Image
@@ -121,11 +138,13 @@ export function PwaInstallGuide({ autoOpen }: Readonly<{ autoOpen: boolean }>) {
         <Box sx={{ mt: 2, p: 1.5, bgcolor: "rgba(255,255,255,0.08)", borderRadius: 3, "@media (max-height: 640px)": { display: "none" } }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center" }}>
             <Typography sx={{ fontSize: 14, fontWeight: 800 }}>Perfil</Typography>
-            <ArrowForwardRounded aria-hidden="true" sx={{ fontSize: 18, color: "#FFB36B" }} />
+            <ArrowForwardRounded aria-hidden="true" sx={{ fontSize: 18, color: highlightAccent }} />
             <Typography sx={{ fontSize: 14, fontWeight: 800 }}>Instalar</Typography>
           </Stack>
           <Typography sx={{ mt: 0.75, fontSize: 12, lineHeight: 1.5, color: "#E1DFFF" }}>
-            Accede a Impúlsate desde tu pantalla de inicio.
+            {isDefault
+              ? "Accede a Impúlsate desde tu pantalla de inicio."
+              : `Accede a ${brand.logo.appName} desde tu pantalla de inicio.`}
           </Typography>
         </Box>
       </DialogContent>
@@ -138,7 +157,14 @@ export function PwaInstallGuide({ autoOpen }: Readonly<{ autoOpen: boolean }>) {
           href="/profile?tab=install"
           onClick={closeGuide}
           variant="contained"
-          sx={{ minHeight: 48, borderRadius: 99, bgcolor: themeTokens.color.accent, color: "secondary.main", fontWeight: 800, "&:hover": { bgcolor: "#FF922E" } }}
+          sx={{
+            minHeight: 48,
+            borderRadius: 99,
+            bgcolor: brand.color.ctaBg,
+            color: isDefault ? "secondary.main" : brand.color.onDark,
+            fontWeight: 800,
+            "&:hover": { bgcolor: ctaHoverBg },
+          }}
         >
           Ir a Perfil
         </Button>

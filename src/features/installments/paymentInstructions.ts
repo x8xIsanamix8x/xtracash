@@ -52,7 +52,7 @@ export function toCopyAmount(amountBs: string): string {
 
 export function createInstructionRows(
   destination: PaymentDestination,
-  amountBs: string,
+  amountBs: string | null,
   method: Exclude<PaymentMethod, "wallet">,
 ): readonly InstructionRow[] {
   const bank: InstructionRow = {
@@ -70,15 +70,17 @@ export function createInstructionRows(
     // Solo los dígitos: en el banco la letra se elige aparte y el campo admite 9 dígitos (IMOV-512).
     copyValue: destination.taxId.replace(/\D/g, ""),
   };
-  const amount: InstructionRow = {
-    key: "amount",
-    label: "Monto",
-    displayValue: formatBolivars(amountBs),
-    copyValue: toCopyAmount(amountBs),
-  };
+  const amount: InstructionRow | null = amountBs === null
+    ? null
+    : {
+      key: "amount",
+      label: "Monto",
+      displayValue: formatBolivars(amountBs),
+      copyValue: toCopyAmount(amountBs),
+    };
 
   if (method === "mobile") {
-    return [
+    const mobileRows: InstructionRow[] = [
       bank,
       taxId,
       {
@@ -87,8 +89,9 @@ export function createInstructionRows(
         displayValue: formatPhone(destination.phone),
         copyValue: toLocalPhone(destination.phone) ?? destination.phone,
       },
-      amount,
     ];
+    if (amount) mobileRows.push(amount);
+    return mobileRows;
   }
 
   const rows: InstructionRow[] = [bank];
@@ -113,7 +116,7 @@ export function createInstructionRows(
     const type = formatAccountType(destination.accountType);
     rows.push({ key: "accountType", label: "Tipo de cuenta", displayValue: type, copyValue: type });
   }
-  rows.push(amount);
+  if (amount) rows.push(amount);
   return rows;
 }
 

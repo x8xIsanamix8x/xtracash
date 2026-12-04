@@ -8,6 +8,7 @@ export type Money = Readonly<{
 
 export type InstallmentStatus =
   | "PENDIENTE"
+  | "ABONADA"
   | "VENCIDA"
   | "EN_MORA"
   | "EN_REVISION"
@@ -19,7 +20,7 @@ export type ConsumptionStatus =
   | "VENCIDO_CON_MORA"
   | "PAGADO";
 
-export type PaymentOptionKind = "PROXIMA" | "CUOTAS" | "TODAS";
+export type PaymentOptionKind = "PROXIMA" | "CUOTAS" | "TODAS" | "MONTO";
 
 /** SPEC-10: una cuota del cronograma de `/financiamientos` (pagada o no). */
 export type CalendarInstallment = Readonly<{
@@ -52,6 +53,7 @@ export type PaymentBreakdown = Readonly<{
   interest: Money;
   lateFee: Money;
   reconnection: Money;
+  commissions?: Money;
 }>;
 
 export type PaymentOption = Readonly<{
@@ -168,7 +170,7 @@ export type CreateInstallmentReportRequest = Readonly<{
 
 /** El cuerpo de `POST /reportes-pago/wallet` de Core, sin el consumo. */
 export type CreateWalletInstallmentReportRequest = Readonly<{
-  option: PaymentOptionKind;
+  option: Exclude<PaymentOptionKind, "MONTO">;
   /** Solo con `CUOTAS`. */
   installmentCount?: number;
   pago: Readonly<{

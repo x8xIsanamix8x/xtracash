@@ -122,6 +122,8 @@ export type ReportFormContext = Readonly<{
   minDate: string;
   /** Lo que cuesta la opción a la fecha elegida; nulo mientras se calcula. */
   expectedAmountBs: string | null;
+  /** En abonos parciales (`MONTO`), el usuario confirma el monto que transfirió. */
+  isPartialAmount?: boolean;
 }>;
 
 export function validatePaymentDate(value: string, context: Pick<ReportFormContext, "today" | "minDate">) {
@@ -162,7 +164,9 @@ export function validateReportForm(
   }
 
   if (!values.confirmed) {
-    errors.confirmed = "Confirma que el monto corresponde a la opción seleccionada.";
+    errors.confirmed = context.isPartialAmount
+      ? "Confirma el monto que transferiste."
+      : "Confirma que el monto corresponde a la opción seleccionada.";
   }
 
   return errors;
@@ -198,6 +202,8 @@ export function toWalletReportRequest(
   selection: PaymentSelection,
   pago: CreateWalletInstallmentReportRequest["pago"],
 ): CreateWalletInstallmentReportRequest {
+  if (selection.option === "MONTO") throw new Error("wallet_partial_not_supported");
+
   return {
     option: selection.option,
     ...(selection.option === "CUOTAS" ? { installmentCount: selection.installmentCount } : {}),

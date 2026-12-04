@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -20,10 +22,11 @@ import {
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { PrimaryFinancialCard } from "@/components/PrimaryFinancialCard";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import emptyConsumptionsImage from "../../../../public/home/empty-consumptions.png";
 import type { HomeDashboardViewModel } from "../newBusinessTypes";
-import { homeVisualTokens } from "../homeVisualTokens";
 import { ConsumptionCard } from "./ConsumptionCard";
 import { MarketplacePromo } from "./MarketplacePromo";
 
@@ -46,6 +49,8 @@ function HomeHeader({
   onNotifications: () => void;
   unreadNotifications: number;
 }>) {
+  const { brand } = useBrandTheme();
+
   return (
     <Stack component="header" spacing={1.5}>
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
@@ -57,18 +62,10 @@ function HomeHeader({
             display: "grid",
             placeItems: "center",
             borderRadius: "50%",
-            bgcolor: homeVisualTokens.color.logoSurface,
+            bgcolor: brand.color.logoSurface,
           }}
         >
-          <Image
-            alt=""
-            aria-hidden="true"
-            height={32}
-            priority
-            src="/entry/isotipo-impulsa.png"
-            width={26}
-            style={{ objectFit: "contain" }}
-          />
+          <BrandLogo priority />
         </Box>
         <IconButton
           aria-label={unreadNotifications > 0
@@ -77,9 +74,9 @@ function HomeHeader({
           onClick={onNotifications}
           sx={{
             flexShrink: 0,
-            color: homeVisualTokens.color.neutral,
-            "&:hover": { bgcolor: homeVisualTokens.color.neutralSurface },
-            "&:active": { bgcolor: homeVisualTokens.color.neutralSurface },
+            color: brand.color.neutral,
+            "&:hover": { bgcolor: brand.color.neutralSurface },
+            "&:active": { bgcolor: brand.color.neutralSurface },
           }}
         >
           <Badge
@@ -96,7 +93,7 @@ function HomeHeader({
         <Typography
           component="h1"
           sx={{
-            color: homeVisualTokens.color.navy,
+            color: brand.color.navy,
             fontSize: { xs: "1.125rem", sm: "1.375rem" },
             fontWeight: 700,
             lineHeight: 1.2,
@@ -104,7 +101,7 @@ function HomeHeader({
           }}
         >
           {greeting}, {" "}
-          <Box component="span" sx={{ color: homeVisualTokens.color.orange }}>
+          <Box component="span" sx={{ color: brand.color.greetingHighlight }}>
             {firstName}
           </Box>
         </Typography>
@@ -118,16 +115,17 @@ function BalanceCard({
 }: Readonly<{
   balance: HomeDashboardViewModel["balance"];
 }>) {
+  const { brand } = useBrandTheme();
   const [isAvailableVisible, setIsAvailableVisible] = useState(false);
   const isReportAction = balance.primaryAction === "reportInstallment";
   const actionStyles = {
     minHeight: 48,
-    bgcolor: homeVisualTokens.color.orange,
-    color: homeVisualTokens.color.white,
+    bgcolor: brand.color.ctaBg,
+    color: brand.color.white,
     fontSize: "1rem",
     fontWeight: 800,
-    "&:hover": { bgcolor: homeVisualTokens.color.orange },
-    "&:active": { bgcolor: homeVisualTokens.color.orange },
+    "&:hover": { bgcolor: brand.color.ctaHoverBg },
+    "&:active": { bgcolor: brand.color.ctaHoverBg },
   } as const;
 
   return (
@@ -141,7 +139,7 @@ function BalanceCard({
             <Typography
               component="div"
               id="home-balance-title"
-              sx={{ color: homeVisualTokens.color.white, fontWeight: 700 }}
+              sx={{ color: brand.color.white, fontWeight: 700 }}
             >
               <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
                 {balance.isRestricted && <LockRounded aria-hidden="true" sx={{ fontSize: 20 }} />}
@@ -158,10 +156,10 @@ function BalanceCard({
                 width: 44,
                 height: 44,
                 flexShrink: 0,
-                color: homeVisualTokens.color.white,
-                "&:hover": { bgcolor: alpha(homeVisualTokens.color.white, 0.12) },
+                color: brand.color.white,
+                "&:hover": { bgcolor: alpha(brand.color.white, 0.12) },
                 "&:focus-visible": {
-                  outline: `2px solid ${homeVisualTokens.color.white}`,
+                  outline: `2px solid ${brand.color.white}`,
                   outlineOffset: 2,
                 },
               }}
@@ -176,7 +174,7 @@ function BalanceCard({
             aria-live="polite"
             aria-atomic="true"
             sx={{
-              color: homeVisualTokens.color.white,
+              color: brand.color.white,
               fontSize: "clamp(1.875rem, 9vw, 2.75rem)",
               fontWeight: 800,
               letterSpacing: "-0.035em",
@@ -189,7 +187,7 @@ function BalanceCard({
           <Typography
             id="home-credit-limit"
             sx={{
-              color: homeVisualTokens.color.white,
+              color: brand.color.white,
               fontSize: { xs: "0.875rem", sm: "1rem" },
             }}
           >
@@ -212,6 +210,8 @@ function BalanceCard({
 }
 
 function AttentionNotice({ message, tone, suspended }: Readonly<{ message: string; tone: "attention" | "danger"; suspended: boolean }>) {
+  const { brand } = useBrandTheme();
+
   return (
     <Card
       component="section"
@@ -219,9 +219,9 @@ function AttentionNotice({ message, tone, suspended }: Readonly<{ message: strin
       variant="outlined"
       sx={{
         borderWidth: 2,
-        borderColor: tone === "danger" ? homeVisualTokens.color.danger : homeVisualTokens.color.orange,
-        borderRadius: `${homeVisualTokens.radius.inset}px`,
-        bgcolor: homeVisualTokens.color.white,
+        borderColor: tone === "danger" ? brand.color.danger : brand.color.orange,
+        borderRadius: `${brand.radius.inset}px`,
+        bgcolor: brand.color.white,
         boxShadow: "none",
       }}
     >
@@ -230,15 +230,15 @@ function AttentionNotice({ message, tone, suspended }: Readonly<{ message: strin
           {suspended ? (
             <LockRounded
               aria-hidden="true"
-              sx={{ flexShrink: 0, color: homeVisualTokens.color.danger }}
+              sx={{ flexShrink: 0, color: brand.color.danger }}
             />
           ) : (
             <WarningAmberRounded
-            aria-hidden="true"
-            sx={{ flexShrink: 0, color: homeVisualTokens.color.orange }}
+              aria-hidden="true"
+              sx={{ flexShrink: 0, color: brand.color.orange }}
             />
           )}
-          <Typography sx={{ color: homeVisualTokens.color.navy, fontWeight: 700 }}>
+          <Typography sx={{ color: brand.color.navy, fontWeight: 700 }}>
             {message}
           </Typography>
         </Stack>
@@ -250,6 +250,8 @@ function AttentionNotice({ message, tone, suspended }: Readonly<{ message: strin
 function ConsumptionsSection({
   items,
 }: Readonly<{ items: HomeDashboardViewModel["consumptions"] }>) {
+  const { brand } = useBrandTheme();
+
   return (
     <Box component="section" aria-labelledby="home-consumptions-title">
       <Stack
@@ -261,7 +263,7 @@ function ConsumptionsSection({
           component="h2"
           id="home-consumptions-title"
           sx={{
-            color: homeVisualTokens.color.navy,
+            color: brand.color.navy,
             fontSize: "1.25rem",
             fontWeight: 800,
           }}
@@ -284,9 +286,9 @@ function ConsumptionsSection({
           role="status"
           variant="outlined"
           sx={{
-            borderColor: homeVisualTokens.color.lavender,
-            borderRadius: `${homeVisualTokens.radius.card}px`,
-            bgcolor: homeVisualTokens.color.white,
+            borderColor: brand.color.lavender,
+            borderRadius: `${brand.radius.card}px`,
+            bgcolor: brand.color.white,
             boxShadow: "none",
           }}
         >
@@ -303,10 +305,10 @@ function ConsumptionsSection({
                   objectFit: "contain",
                 }}
               />
-              <Typography sx={{ color: homeVisualTokens.color.navy, fontWeight: 700 }}>
+              <Typography sx={{ color: brand.color.navy, fontWeight: 700 }}>
                 Aún no tienes movimientos ni cuotas ejecutadas.
               </Typography>
-              <Typography sx={{ color: homeVisualTokens.color.neutral }}>
+              <Typography sx={{ color: brand.color.neutral }}>
                 Cuando uses tu disponible, podrás consultar aquí tus consumos, cuotas y próximos pagos.
               </Typography>
             </Stack>
@@ -328,14 +330,16 @@ function DebtOverview({
 }: Readonly<{
   debt: NonNullable<HomeDashboardViewModel["debt"]>;
 }>) {
+  const { brand } = useBrandTheme();
+
   return (
     <Card
       component="section"
       aria-labelledby="home-debt-title"
       sx={{
-        borderRadius: `${homeVisualTokens.radius.card}px`,
-        bgcolor: homeVisualTokens.color.white,
-        boxShadow: `0 8px 24px ${alpha(homeVisualTokens.color.navy, 0.08)}`,
+        borderRadius: `${brand.radius.card}px`,
+        bgcolor: brand.color.white,
+        boxShadow: `0 8px 24px ${alpha(brand.color.navy, 0.08)}`,
       }}
     >
       <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
@@ -344,13 +348,13 @@ function DebtOverview({
             <Typography
               component="h2"
               id="home-debt-title"
-              sx={{ color: homeVisualTokens.color.navy, fontWeight: 700 }}
+              sx={{ color: brand.color.navy, fontWeight: 700 }}
             >
               Deuda total acumulada
             </Typography>
             <Typography
               sx={{
-                color: homeVisualTokens.color.navy,
+                color: brand.color.navy,
                 fontSize: "clamp(1.625rem, 8vw, 2.25rem)",
                 fontWeight: 800,
                 overflowWrap: "anywhere",

@@ -16,8 +16,10 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 
-import { themeTokens } from "@/theme/tokens";
+import { BrandLogo } from "@/components/BrandLogo";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { hasSeenPushGuide, markPushGuideSeen } from "./pushGuidePreference";
 import { usePushNotifications } from "./usePushNotifications";
@@ -28,6 +30,10 @@ type PushNotificationsGuideProps = Readonly<{
 }>;
 
 export function PushNotificationsGuide({ autoOpen, onFinished }: PushNotificationsGuideProps) {
+  const { brand, brandId } = useBrandTheme();
+  const isDefault = brandId === "default";
+  const highlightAccent = isDefault ? "#FFB36B" : "#93C5FD";
+  const ctaHoverBg = isDefault ? "#FF922E" : brand.color.ctaHoverBg;
   const { status, busy, failed, enable } = usePushNotifications();
   const [open, setOpen] = useState(false);
   const preferenceCheckedRef = useRef(false);
@@ -72,7 +78,9 @@ export function PushNotificationsGuide({ autoOpen, onFinished }: PushNotificatio
             borderRadius: "2rem",
             bgcolor: "secondary.main",
             color: "common.white",
-            backgroundImage: "radial-gradient(ellipse at top left, rgba(60, 68, 209, 0.4), transparent 60%)",
+            backgroundImage: isDefault
+              ? "radial-gradient(ellipse at top left, rgba(60, 68, 209, 0.4), transparent 60%)"
+              : "radial-gradient(ellipse at top left, rgba(13, 110, 253, 0.28), transparent 60%)",
             overflow: "hidden",
             "& .MuiButtonBase-root:focus-visible": { outline: "2px solid #fff", outlineOffset: 2 },
           },
@@ -86,10 +94,20 @@ export function PushNotificationsGuide({ autoOpen, onFinished }: PushNotificatio
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", px: 2.5, pt: 1.5, pb: 1, flexShrink: 0 }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <Box sx={{ display: "grid", placeItems: "center", width: 32, height: 36, borderRadius: 2, bgcolor: "common.white" }}>
-            <Image alt="" height={28} src="/entry/isotipo-impulsa.png" width={24} style={{ objectFit: "contain" }} />
+            {isDefault ? (
+              <Image alt="" height={28} src="/entry/isotipo-impulsa.png" width={24} style={{ objectFit: "contain" }} />
+            ) : (
+              <BrandLogo size={24} />
+            )}
           </Box>
           <Typography sx={{ fontSize: 14, fontWeight: 800 }}>
-            Impúlsate <Box component="span" sx={{ color: "#FFB36B" }}>Móvil</Box>
+            {isDefault ? (
+              <>
+                Impúlsate <Box component="span" sx={{ color: highlightAccent }}>Móvil</Box>
+              </>
+            ) : (
+              brand.logo.appName
+            )}
           </Typography>
         </Stack>
         <IconButton aria-label="Cerrar aviso de notificaciones" disabled={busy} onClick={closeGuide} sx={{ color: "common.white", "&.Mui-disabled": { color: "rgba(255,255,255,0.5)" } }}>
@@ -98,7 +116,7 @@ export function PushNotificationsGuide({ autoOpen, onFinished }: PushNotificatio
       </Stack>
 
       <DialogContent sx={{ px: { xs: 2.5, sm: 3 }, pt: "8px !important", pb: 1, textAlign: "center" }}>
-        <Typography sx={{ color: "#FFB36B", fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>
+        <Typography sx={{ color: highlightAccent, fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>
           Mantente al día
         </Typography>
         <Typography
@@ -145,7 +163,15 @@ export function PushNotificationsGuide({ autoOpen, onFinished }: PushNotificatio
           startIcon={busy ? <CircularProgress color="inherit" size={18} /> : <NotificationsActiveOutlined />}
           type="button"
           variant="contained"
-          sx={{ minHeight: 48, borderRadius: 99, bgcolor: themeTokens.color.accent, color: "secondary.main", fontWeight: 800, "&:hover": { bgcolor: "#FF922E" }, "&.Mui-disabled": { bgcolor: "rgba(255,121,0,0.5)", color: "rgba(255,255,255,0.7)" } }}
+          sx={{
+            minHeight: 48,
+            borderRadius: 99,
+            bgcolor: brand.color.ctaBg,
+            color: isDefault ? "secondary.main" : brand.color.onDark,
+            fontWeight: 800,
+            "&:hover": { bgcolor: ctaHoverBg },
+            "&.Mui-disabled": { bgcolor: alpha(brand.color.ctaBg, 0.5), color: "rgba(255,255,255,0.7)" },
+          }}
         >
           {busy ? "Activando…" : "Activar notificaciones"}
         </Button>

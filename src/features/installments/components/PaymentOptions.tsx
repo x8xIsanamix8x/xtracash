@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   AddRounded,
@@ -16,16 +18,14 @@ import {
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import type { PaymentChoices, PaymentSelection } from "../paymentOptions";
 import { paymentSelectionToQuery } from "../paymentOptions";
 import type { PaymentOptionKind } from "../types";
 import { installmentsPrimary } from "./ConsumptionSummary";
 import { visuallyHidden } from "./InstallmentSchedule";
-import { pillButton } from "./StateCard";
-
-const { color } = homeVisualTokens;
+import { getPillButtonSx } from "./StateCard";
 
 type PaymentOptionsProps = Readonly<{
   consumptionId: string;
@@ -41,8 +41,11 @@ function CountStepper({
   count,
   min,
   max,
+  primary,
   onChange,
-}: Readonly<{ count: number; min: number; max: number; onChange: (count: number) => void }>) {
+}: Readonly<{ count: number; min: number; max: number; primary: string; onChange: (count: number) => void }>) {
+  const { brand } = useBrandTheme();
+  const { color } = brand;
   const buttonSx = {
     // Se ve de 28 px, pero el área táctil (::after) llega a 44 px.
     position: "relative",
@@ -52,8 +55,8 @@ function CountStepper({
     minHeight: 0,
     "&::after": { content: '""', position: "absolute", inset: -8 },
     bgcolor: color.white,
-    color: installmentsPrimary,
-    border: `1px solid ${alpha(installmentsPrimary, 0.4)}`,
+    color: primary,
+    border: `1px solid ${alpha(primary, 0.4)}`,
     "&:hover": { bgcolor: color.surfaceTint },
     "& .MuiSvgIcon-root": { fontSize: 18 },
   } as const;
@@ -99,6 +102,10 @@ export function PaymentOptions({
   hasPaymentInReview,
   variant = "standard",
 }: PaymentOptionsProps) {
+  const { brand } = useBrandTheme();
+  const { color } = brand;
+  const primary = variant === "marketplace" ? installmentsPrimary : color.installmentsPrimary;
+  const pillSx = getPillButtonSx(primary);
   const countRange = choices.countRange;
 
   const select = (kind: PaymentOptionKind) => {
@@ -144,15 +151,15 @@ export function PaymentOptions({
                 pr: showStepper ? 1.5 : 0,
                 borderRadius: "24px",
                 border: "1.5px solid",
-                borderColor: isSelected ? installmentsPrimary : "transparent",
-                bgcolor: isSelected ? alpha(installmentsPrimary, 0.06) : color.neutralSurface,
+                borderColor: isSelected ? primary : "transparent",
+                bgcolor: isSelected ? alpha(primary, 0.06) : color.neutralSurface,
                 transition: "border-color 120ms, background-color 120ms",
               }}
             >
               <FormControlLabel
                 control={(
                   <Radio
-                    sx={{ color: color.navy, "&.Mui-checked": { color: installmentsPrimary } }}
+                    sx={{ color: color.navy, "&.Mui-checked": { color: primary } }}
                   />
                 )}
                 label={(
@@ -177,6 +184,7 @@ export function PaymentOptions({
                   max={countRange.max}
                   min={countRange.min}
                   onChange={(count) => onSelectionChange({ option: "CUOTAS", installmentCount: count })}
+                  primary={primary}
                 />
               )}
             </Stack>
@@ -185,7 +193,9 @@ export function PaymentOptions({
       </RadioGroup>
 
       <Typography sx={{ mt: 1.25, color: color.neutral, fontSize: "0.75rem", textAlign: "center" }}>
-        Consulta el monto final antes de pagar.
+        {selection.option === "MONTO"
+          ? "Tu abono se aplicará en orden: comisiones → intereses → mora → capital."
+          : "Consulta el monto final antes de pagar."}
       </Typography>
 
       {hasPaymentInReview && (
@@ -196,7 +206,7 @@ export function PaymentOptions({
 
       {variant === "standard" && <Box sx={{ mt: 2 }}>
         {hasPaymentInReview ? (
-          <Button disabled fullWidth sx={pillButton} variant="contained">
+          <Button disabled fullWidth sx={pillSx} variant="contained">
             Ver instrucciones de pago
           </Button>
         ) : (
@@ -204,7 +214,7 @@ export function PaymentOptions({
             component={Link}
             fullWidth
             href={`/installments/${encodeURIComponent(consumptionId)}/payment?${paymentSelectionToQuery(selection)}`}
-            sx={pillButton}
+            sx={pillSx}
             variant="contained"
           >
             Ver instrucciones de pago

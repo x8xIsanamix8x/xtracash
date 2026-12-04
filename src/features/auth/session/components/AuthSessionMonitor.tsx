@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { sessionExpiredUrl } from "@/lib/accessNotificationNavigation";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { isProtectedRoute } from "../routes";
 
@@ -18,6 +19,7 @@ type SessionResponse = Readonly<{
 export function AuthSessionMonitor() {
   const pathname = usePathname();
   const router = useRouter();
+  const { resetBrand } = useBrandTheme();
 
   useEffect(() => {
     if (!isProtectedRoute(pathname)) return;
@@ -54,6 +56,7 @@ export function AuthSessionMonitor() {
         if (isDisposed) return;
 
         if (response.status === 401) {
+          resetBrand();
           router.replace(sessionExpiredUrl);
           return;
         }
@@ -100,7 +103,7 @@ export function AuthSessionMonitor() {
       controller?.abort();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [pathname, router]);
+  }, [pathname, resetBrand, router]);
 
   return null;
 }

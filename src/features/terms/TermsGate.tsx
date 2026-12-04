@@ -16,6 +16,7 @@ import {
 } from "@mui/material";
 
 import { signOut } from "@/features/auth/session/services/session";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import { themeTokens } from "@/theme/tokens";
 import { isProtectedRoute } from "@/features/auth/session/routes";
 import { sessionExpiredUrl, termsRejectedUrl } from "@/lib/accessNotificationNavigation";
@@ -61,6 +62,7 @@ const keepsPhase = (phase: Phase) => phase === "signingOut" || phase === "accept
 
 function ProtectedTermsGate({ pathname }: Readonly<{ pathname: string }>) {
   const router = useRouter();
+  const { resetBrand } = useBrandTheme();
 
   const [open, setOpen] = useState(false);
   const [terms, setTerms] = useState<CurrentTerms | null>(null);
@@ -171,6 +173,7 @@ function ProtectedTermsGate({ pathname }: Readonly<{ pathname: string }>) {
     setError("");
     try {
       await signOut(new AbortController().signal);
+      resetBrand();
       router.replace(termsRejectedUrl);
     } catch {
       setError(messages.signOutError);

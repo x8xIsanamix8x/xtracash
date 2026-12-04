@@ -1,3 +1,5 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { Box, Container } from "@mui/material";
 
@@ -6,7 +8,7 @@ import {
   MARKETPLACE_BOTTOM_NAVIGATION_HEIGHT,
   AppBottomNavigation,
 } from "@/components/AppBottomNavigation";
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 const bottomSpace = (variant: "standard" | "marketplace") => `calc(${(variant === "marketplace" ? MARKETPLACE_BOTTOM_NAVIGATION_HEIGHT : APP_BOTTOM_NAVIGATION_HEIGHT) + 24}px + env(safe-area-inset-bottom))`;
 const standardBottomSpace = bottomSpace("standard");
@@ -29,6 +31,7 @@ export const panelSlotSx = { flex: 1, display: "flex", flexDirection: "column" }
 
 /** Marco de las pantallas de Cuotas: mismo fondo y márgenes que el Home. */
 export function InstallmentsScreen({ children, variant = "standard" }: Readonly<{ children: ReactNode; variant?: "standard" | "marketplace" }>) {
+  const { brand } = useBrandTheme();
   const reservedBottomSpace = bottomSpace(variant);
   return (
     <Box
@@ -37,7 +40,7 @@ export function InstallmentsScreen({ children, variant = "standard" }: Readonly<
         minHeight: "100dvh",
         display: "flex",
         flexDirection: "column",
-        bgcolor: homeVisualTokens.color.surfaceTint,
+        bgcolor: brand.color.surfaceTint,
         pt: "calc(16px + env(safe-area-inset-top))",
         pb: reservedBottomSpace,
       }}
