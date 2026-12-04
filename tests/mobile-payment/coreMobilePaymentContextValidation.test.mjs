@@ -26,13 +26,13 @@ test("mapea los estados financieros Core al acceso de Pago Móvil", () => {
       totalCredit: { bs: "200.00", usd: "4.00" },
       status: "AL_DIA",
     },
-  }), { accessStatus: "active" });
+  }), { accessStatus: "active", isTcp: false });
   assert.deepEqual(parseCoreMobilePaymentSummary({
     balance: { status: "SUSPENDIDO" },
-  }), { accessStatus: "suspended" });
+  }), { accessStatus: "suspended", isTcp: false });
   assert.deepEqual(parseCoreMobilePaymentSummary({
     balance: { status: "BLOQUEADO" },
-  }), { accessStatus: "blocked" });
+  }), { accessStatus: "blocked", isTcp: false });
 });
 
 test("rechaza balances ausentes y estados Core desconocidos", () => {
@@ -43,4 +43,15 @@ test("rechaza balances ausentes y estados Core desconocidos", () => {
   assert.equal(parseCoreMobilePaymentSummary({
     balance: { status: "al_dia" },
   }), null);
+});
+
+test("TCP (1dfppz4nr96): el resumen marca la empresa TCP para la guía", () => {
+  assert.deepEqual(parseCoreMobilePaymentSummary({
+    balance: { status: "AL_DIA" },
+    tipoServicio: "TCP",
+  }), { accessStatus: "active", isTcp: true });
+  assert.deepEqual(parseCoreMobilePaymentSummary({
+    balance: { status: "AL_DIA" },
+    tipoServicio: "FINANCIAMIENTO",
+  }), { accessStatus: "active", isTcp: false });
 });

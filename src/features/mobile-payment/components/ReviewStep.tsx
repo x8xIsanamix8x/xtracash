@@ -42,6 +42,7 @@ type ReviewStepProps = Readonly<{
   rateLabel: string;
   recipient: ResolvedRecipient;
   totalLabel: string;
+  receivedLabel?: string | null;
   onBack: () => void;
   onConfirm: () => void;
 }>;
@@ -123,9 +124,13 @@ export function ReviewStep({
   rateLabel,
   recipient,
   totalLabel,
+  receivedLabel = null,
   onBack,
   onConfirm,
 }: ReviewStepProps) {
+  // TCP (1dfppz4nr96): receivedLabel solo viene en TCP, donde la comisión sale de lo que recibe el beneficiario.
+  const isTcp = receivedLabel !== null;
+  const dueDay = financing.installments[0]?.dueDate.slice(8);
   const recipientInitial = recipient.name.trim().charAt(0).toLocaleUpperCase("es");
 
   return (
@@ -304,8 +309,9 @@ export function ReviewStep({
                 </Typography>
               </Stack>
               <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.25 }}>
-                <ReviewRow label="Monto a enviar" value={amountLabel} />
-                <ReviewRow label="Comisión" value={feeLabel} />
+                <ReviewRow label={isTcp ? "Monto solicitado" : "Monto a enviar"} value={amountLabel} />
+                <ReviewRow label={isTcp ? "Comisión (se descuenta del envío)" : "Comisión"} value={feeLabel} />
+                {isTcp && <ReviewRow label="Recibe tu beneficiario" value={receivedLabel ?? ""} />}
                 <ReviewRow label="Total a descontar del disponible" value={totalLabel} />
               </Box>
               {recipient.saveToDirectory && (
@@ -342,7 +348,9 @@ export function ReviewStep({
               >
                 {[
                   ["Cuotas", String(financing.installmentCount)],
-                  ["Plazo", `${financing.paymentEveryDays} días`],
+                  isTcp && dueDay
+                    ? ["Vencen", `El día ${Number(dueDay)}`]
+                    : ["Plazo", `${financing.paymentEveryDays} días`],
                 ].map(([itemLabel, value]) => (
                   <Box
                     key={itemLabel}
@@ -364,10 +372,18 @@ export function ReviewStep({
                 ))}
               </Box>
 
+              {isTcp && (
+                <Typography color="text.secondary" variant="body2">
+                  Si el día 14 tu cuota del mes sigue pendiente, se le suman la comisión administrativa y la de corte.
+                </Typography>
+              )}
+
               <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.25 }}>
                 <ReviewRow label="Deuda financiada" value={formatBsAmount(financing.debtBs)} />
                 <ReviewRow label="Plazo total" value={formatDays(financing.totalTermDays)} />
-                <ReviewRow label="Interés diario" value={formatPercentage(financing.dailyInterestRate)} />
+                {isTcp
+                  ? <ReviewRow label="Interés mensual, incluido en cada cuota" value={formatPercentage(financing.monthlyInterestRate)} />
+                  : <ReviewRow label="Interés diario" value={formatPercentage(financing.dailyInterestRate)} />}
               </Box>
             </Stack>
           </Stack>

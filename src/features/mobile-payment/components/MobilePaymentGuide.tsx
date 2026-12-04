@@ -26,15 +26,16 @@ import {
 } from "@mui/material";
 
 import { themeTokens } from "@/theme/tokens";
-import { financingGuideRanges, paymentGuideSteps } from "../financingGuide";
+import { financingGuideRanges, paymentGuideSteps, tcpGuideSteps, tcpGuideTerms } from "../financingGuide";
 import { hasSeenPaymentGuide, markPaymentGuideSeen } from "../paymentGuidePreference";
 
 type MobilePaymentGuideProps = Readonly<{
   autoOpen: boolean;
   disabled: boolean;
+  isTcp?: boolean;
 }>;
 
-export function MobilePaymentGuide({ autoOpen, disabled }: MobilePaymentGuideProps) {
+export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: MobilePaymentGuideProps) {
   const [open, setOpen] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -43,8 +44,9 @@ export function MobilePaymentGuide({ autoOpen, disabled }: MobilePaymentGuidePro
   const titleRef = useRef<HTMLHeadingElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const step = paymentGuideSteps[stepIndex];
-  const isLastStep = stepIndex === paymentGuideSteps.length - 1;
+  const steps = isTcp ? tcpGuideSteps : paymentGuideSteps;
+  const step = steps[stepIndex];
+  const isLastStep = stepIndex === steps.length - 1;
 
   useEffect(() => {
     if (!autoOpen || disabled || preferenceCheckedRef.current) return;
@@ -67,7 +69,7 @@ export function MobilePaymentGuide({ autoOpen, disabled }: MobilePaymentGuidePro
   };
 
   const changeStep = (direction: number) => {
-    setStepIndex((current) => Math.max(0, Math.min(paymentGuideSteps.length - 1, current + direction)));
+    setStepIndex((current) => Math.max(0, Math.min(steps.length - 1, current + direction)));
   };
 
   return (
@@ -170,7 +172,7 @@ export function MobilePaymentGuide({ autoOpen, disabled }: MobilePaymentGuidePro
                 style={{ display: "block", width: "100%", height: "auto", borderRadius: stepIndex === 0 ? "50% 50% 1.5rem 1.5rem" : "1.5rem" }}
                 width={1254}
               />
-              {stepIndex === 0 && (
+              {stepIndex === 0 && !isTcp && (
                 <Box sx={{ position: "absolute", top: 8, right: -8, width: 64, height: 64, display: "grid", placeContent: "center", borderRadius: "50%", bgcolor: themeTokens.color.accent, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", transform: "rotate(9deg)", textAlign: "center" }}>
                   <Typography sx={{ fontWeight: 900, fontSize: 24, lineHeight: 1 }}>0%</Typography>
                   <Typography sx={{ fontSize: 10, fontWeight: 700 }}>intereses</Typography>
@@ -187,8 +189,8 @@ export function MobilePaymentGuide({ autoOpen, disabled }: MobilePaymentGuidePro
 
           {stepIndex === 0 && (
             <Box sx={{ mt: 2, p: 1.5, bgcolor: "rgba(255,255,255,0.08)", borderRadius: 3, textAlign: "center" }}>
-              <Typography sx={{ fontSize: 12, fontWeight: 700 }}>Los 15 días cuentan desde cada consumo.</Typography>
-              <Typography sx={{ mt: 0.5, fontSize: 12, color: "#E1DFFF" }}>La comisión del Pago Móvil se mantiene.</Typography>
+              <Typography sx={{ fontSize: 12, fontWeight: 700 }}>{isTcp ? "El corte es el día 14 de cada mes." : "Los 15 días cuentan desde cada consumo."}</Typography>
+              <Typography sx={{ mt: 0.5, fontSize: 12, color: "#E1DFFF" }}>{isTcp ? "La comisión del Pago Móvil se descuenta de lo que recibe tu beneficiario." : "La comisión del Pago Móvil se mantiene."}</Typography>
             </Box>
           )}
 
@@ -217,6 +219,18 @@ export function MobilePaymentGuide({ autoOpen, disabled }: MobilePaymentGuidePro
                   </Typography>
                 </Box>
               </Stack>
+              {isTcp ? (
+                <Box sx={{ overflow: "hidden", bgcolor: "common.white", borderRadius: 3 }}>
+                  <Table aria-label="Cómo funciona tu plan" size="small" sx={{ "& td, & th": { px: 1.25, py: 1.25, fontSize: 12, color: "secondary.main", borderColor: "#EEEDF6" }, "& tr:last-child td": { borderBottom: 0 } }}>
+                    <TableBody>{tcpGuideTerms.map((term) => (
+                      <TableRow key={term.label}>
+                        <TableCell component="th" scope="row" sx={{ fontWeight: 800, width: "42%" }}>{term.label}</TableCell>
+                        <TableCell>{term.value}</TableCell>
+                      </TableRow>
+                    ))}</TableBody>
+                  </Table>
+                </Box>
+              ) : (<>
               <Typography sx={{ mb: 1, fontSize: 12, color: "#E1DFFF", textAlign: "center" }}>
                 Busca el monto que necesitas · Referencia en USD
               </Typography>
@@ -236,8 +250,9 @@ export function MobilePaymentGuide({ autoOpen, disabled }: MobilePaymentGuidePro
                   ))}</TableBody>
                 </Table>
               </Box>
+              </>)}
               <Typography sx={{ mt: 1.5, fontSize: 12, lineHeight: 1.5, color: "#E1DFFF", textAlign: "center" }}>
-                Solicitas y pagas en bolívares. El rango corresponde al equivalente del monto en dólares.
+                {isTcp ? "Solicitas y pagas en bolívares." : "Solicitas y pagas en bolívares. El rango corresponde al equivalente del monto en dólares."}
               </Typography>
             </>
           )}
@@ -253,15 +268,17 @@ export function MobilePaymentGuide({ autoOpen, disabled }: MobilePaymentGuidePro
                 ))}
               </Stack>
               <Typography sx={{ mt: 2, fontSize: 12, lineHeight: 1.5, color: "#E1DFFF", textAlign: "center" }}>
-                Desde el día 16 se generan intereses sobre el saldo pendiente, según tu plan.
+                {isTcp
+                  ? "Paga tu cuota completa antes del día 14 y evitas las comisiones de corte."
+                  : "Desde el día 16 se generan intereses sobre el saldo pendiente, según tu plan."}
               </Typography>
             </>
           )}
         </DialogContent>
 
         <Box sx={{ flexShrink: 0, px: 2.5, pt: 1, pb: 2 }}>
-          <Stack direction="row" sx={{ justifyContent: "center" }} aria-label={`Paso ${stepIndex + 1} de ${paymentGuideSteps.length}`}>
-            {paymentGuideSteps.map((item, index) => (
+          <Stack direction="row" sx={{ justifyContent: "center" }} aria-label={`Paso ${stepIndex + 1} de ${steps.length}`}>
+            {steps.map((item, index) => (
               <IconButton aria-label={`Ir al paso ${index + 1}: ${item.title}`} aria-current={index === stepIndex ? "step" : undefined} key={item.title} onClick={() => setStepIndex(index)} sx={{ color: "common.white" }}>
                 <Box sx={{ width: index === stepIndex ? 22 : 7, height: 7, borderRadius: 8, bgcolor: index === stepIndex ? themeTokens.color.accent : "rgba(255,255,255,0.35)" }} />
               </IconButton>

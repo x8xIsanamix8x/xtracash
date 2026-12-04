@@ -50,6 +50,7 @@ import { paymentFieldSx } from "./paymentFieldStyle";
 type RecipientDetailsStepProps = Readonly<{
   amount: string;
   accessStatus: MobilePaymentAccessStatus;
+  isTcp: boolean;
   availableLabel: string;
   banks: readonly Bank[];
   concept: string;
@@ -81,6 +82,7 @@ type RecipientDetailsStepProps = Readonly<{
 export function RecipientDetailsStep({
   amount,
   accessStatus,
+  isTcp,
   availableLabel,
   banks,
   concept,
@@ -172,7 +174,7 @@ export function RecipientDetailsStep({
               </Typography>
               <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
                 {isPreview && <Typography sx={{ color: "#FFD4AA", fontSize: 11, fontWeight: 600 }}>Datos de ejemplo</Typography>}
-                <MobilePaymentGuide autoOpen={accessStatus === "active"} disabled={isSubmitting} />
+                <MobilePaymentGuide autoOpen={accessStatus === "active"} disabled={isSubmitting} isTcp={isTcp} />
               </Stack>
             </Stack>
             <Typography sx={{ fontSize: "clamp(1.875rem, 9vw, 2.75rem)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.1, overflowWrap: "anywhere" }}>

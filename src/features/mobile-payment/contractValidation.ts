@@ -285,6 +285,7 @@ export function parseMobilePaymentContext(value: unknown): MobilePaymentContext 
     ...options,
     availableBs: value.availableBs,
     accessStatus: value.accessStatus as MobilePaymentContext["accessStatus"],
+    isTcp: value.isTcp === true,
   };
 }
 
