@@ -54,6 +54,7 @@ import {
   formatRateLabel,
   getBank,
   parseAmountToMinorUnits,
+  tcpReceivedLabel,
 } from "./format";
 import {
   getMobilePaymentNavigationDecision,
@@ -166,6 +167,7 @@ function initiationErrorMessage(error: MobilePaymentServiceError) {
   return serviceErrorMessage(error);
 }
 
+
 export function MobilePaymentView() {
   const router = useRouter();
   const [contextStatus, setContextStatus] =
@@ -181,6 +183,7 @@ export function MobilePaymentView() {
   const [availableLabel, setAvailableLabel] = useState("Bs. 0,00");
   const [accessStatus, setAccessStatus] =
     useState<MobilePaymentAccessStatus>("active");
+  const [isTcp, setIsTcp] = useState(false);
   const [banks, setBanks] = useState<readonly Bank[]>([]);
   const [detailsErrors, setDetailsErrors] = useState<DetailsErrors>({});
   const [focusField, setFocusField] = useState<DetailsField | null>(null);
@@ -288,6 +291,7 @@ export function MobilePaymentView() {
         setAvailableMinorUnits(nextAvailableMinorUnits);
         setAvailableLabel(formatBsAmount(paymentContext.availableBs));
         setAccessStatus(paymentContext.accessStatus);
+        setIsTcp(paymentContext.isTcp);
         setBanks(paymentContext.banks);
         setDirectoryEntries(paymentContext.contacts);
         setDirectoryStatus(paymentContext.contacts.length > 0 ? "ready" : "empty");
@@ -901,6 +905,7 @@ export function MobilePaymentView() {
       return (
         <RecipientDetailsStep
           accessStatus={accessStatus}
+          isTcp={isTcp}
           amount={amount}
           availableLabel={availableLabel}
           banks={banks}
@@ -954,6 +959,7 @@ export function MobilePaymentView() {
           )}
           recipient={reviewRecipient}
           totalLabel={formatBsAmount(initiatedPayment.totalBs)}
+          receivedLabel={tcpReceivedLabel(initiatedPayment)}
         />
       );
     }

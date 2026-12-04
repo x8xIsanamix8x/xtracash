@@ -162,4 +162,5 @@ export type MobilePaymentOptions = Readonly<{
 export type MobilePaymentContext = MobilePaymentOptions & Readonly<{
   availableBs: string;
   accessStatus: MobilePaymentAccessStatus;
+  isTcp: boolean;
 }>;

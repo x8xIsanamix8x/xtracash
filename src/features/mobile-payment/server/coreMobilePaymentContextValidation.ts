@@ -6,6 +6,7 @@ export type ParsedCoreMobilePaymentBalance = Readonly<{
 
 export type ParsedCoreMobilePaymentSummary = Readonly<{
   accessStatus: MobilePaymentAccessStatus;
+  isTcp: boolean;
 }>;
 
 const coreMoneyPattern = /^(\d+)(?:\.(\d{1,4}))?$/;
@@ -74,13 +75,15 @@ export function parseCoreMobilePaymentSummary(
 ): ParsedCoreMobilePaymentSummary | null {
   if (!isRecord(value) || !isRecord(value.balance)) return null;
 
+  // TCP (1dfppz4nr96): la guía del Pago Móvil cambia según el tipo de servicio de la empresa.
+  const isTcp = value.tipoServicio === "TCP";
   switch (value.balance.status) {
     case "AL_DIA":
-      return { accessStatus: "active" };
+      return { accessStatus: "active", isTcp };
     case "SUSPENDIDO":
-      return { accessStatus: "suspended" };
+      return { accessStatus: "suspended", isTcp };
     case "BLOQUEADO":
-      return { accessStatus: "blocked" };
+      return { accessStatus: "blocked", isTcp };
     default:
       return null;
   }

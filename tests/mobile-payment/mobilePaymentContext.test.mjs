@@ -14,6 +14,7 @@ import {
 const contextPayload = {
   availableBs: "31450.00",
   accessStatus: "active",
+  isTcp: false,
   banks: [{ code: "0102", name: "Banco de Venezuela" }],
   contacts: [{
     id: "01a053c5-8c3e-737c-a1b8-79a1a537288d",
@@ -101,4 +102,10 @@ test("conserva el estado individual cuando el servidor rechaza una solicitud", (
     error: "business_rule",
     accessStatus: "active",
   }), null);
+});
+
+test("TCP (1dfppz4nr96): el contexto conserva isTcp y lo asume falso si no viene", () => {
+  assert.equal(parseMobilePaymentContext({ ...contextPayload, isTcp: true }).isTcp, true);
+  const { isTcp: _omitido, ...sinTcp } = contextPayload;
+  assert.equal(parseMobilePaymentContext(sinTcp).isTcp, false);
 });

@@ -29,3 +29,34 @@ export const paymentGuideSteps = [
     imageAlt: "Nuestra mascota de Impúlsate con el pulgar arriba",
   },
 ] as const;
+
+// TCP (1dfppz4nr96): cuotas mensuales que vencen el 21, corte el 14. La comisión
+// del Pago Móvil se descuenta de lo que recibe el beneficiario. Cuántas cuotas y
+// cuánto cuestan las comisiones lo define la empresa: la guía no los fija.
+export const tcpGuideTerms = [
+  { label: "Vencimiento", value: "Día 21 de cada mes" },
+  { label: "Corte", value: "Día 14 de cada mes" },
+  { label: "Intereses", value: "Incluidos en cada cuota" },
+  { label: "Comisiones de corte", value: "Solo si el 14 tu cuota sigue pendiente" },
+] as const;
+
+export const tcpGuideSteps = [
+  {
+    title: "Paga en cuotas mensuales",
+    description: "Tu consumo se divide en cuotas que vencen el día 21 de cada mes.",
+    image: paymentGuideSteps[0].image,
+    imageAlt: paymentGuideSteps[0].imageAlt,
+  },
+  {
+    title: "Así funciona tu plan",
+    description: "Si pides el equivalente a $100, debes $100 en cuotas y tu beneficiario recibe $100 menos la comisión del Pago Móvil.",
+    image: paymentGuideSteps[1].image,
+    imageAlt: paymentGuideSteps[1].imageAlt,
+  },
+  {
+    title: paymentGuideSteps[2].title,
+    description: paymentGuideSteps[2].description,
+    image: paymentGuideSteps[2].image,
+    imageAlt: paymentGuideSteps[2].imageAlt,
+  },
+] as const;

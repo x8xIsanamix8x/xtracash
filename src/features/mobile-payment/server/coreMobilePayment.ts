@@ -241,6 +241,7 @@ export async function getMobilePaymentContextFromCore(
     ...options,
     availableBs: balance.availableBs,
     accessStatus: summary.accessStatus,
+    isTcp: summary.isTcp,
   };
 }
 
