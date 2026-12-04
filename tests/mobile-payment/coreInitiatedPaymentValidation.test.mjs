@@ -175,3 +175,29 @@ test("el cliente acepta el DTO completo y rechaza planes inválidos", () => {
     iconId: "health",
   }), null);
 });
+
+test("TCP (1dfppz4nr96): acepta el plan con nivel 0 y sin días sin interés", () => {
+  const tcp = {
+    ...documentedResponse,
+    data: {
+      ...documentedResponse.data,
+      financiamiento: {
+        ...documentedResponse.data.financiamiento,
+        nivel: 0,
+        numeroCuotas: 12,
+        pagosCadaDias: 30,
+        diasSinInteres: 0,
+        comisionReconexion: { bs: "0.00", usd: "0.00" },
+      },
+    },
+  };
+  const normalized = parseCoreInitiatedPayment(tcp, requestRecipient, "stethoscope");
+
+  assert.notEqual(normalized, null);
+  assert.equal(normalized.financing.level, 0);
+  assert.deepEqual(parseInitiatedPayment(normalized), normalized);
+  assert.equal(parseCoreInitiatedPayment({
+    ...tcp,
+    data: { ...tcp.data, financiamiento: { ...tcp.data.financiamiento, nivel: -1 } },
+  }, requestRecipient, "stethoscope"), null);
+});

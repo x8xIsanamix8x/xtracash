@@ -206,7 +206,7 @@ function parseFinancingInstallment(
 function parseFinancingPlan(value: unknown): FinancingPlan | null {
   if (
     !isRecord(value)
-    || !isPositiveInteger(value.level)
+    || !isNonNegativeInteger(value.level)
     || !isPositiveInteger(value.installmentCount)
     || !isAmountString(value.debtBs)
     || !isPositiveInteger(value.paymentEveryDays)

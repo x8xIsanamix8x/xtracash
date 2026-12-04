@@ -179,7 +179,8 @@ export function ReviewStep({
             boxShadow: "0 0 1.25rem rgba(2, 0, 77, 0.08)",
           }}
         >
-          <Box
+          {/* TCP (1dfppz4nr96): el Core manda nivel 0 solo en TCP, que no tiene días sin interés. */}
+          {financing.level === 0 ? null : <Box
             component="section"
             aria-labelledby="mobile-payment-interest-free-title"
             sx={{
@@ -207,7 +208,7 @@ export function ReviewStep({
                 </Typography>
               </Box>
             </Stack>
-          </Box>
+          </Box>}
 
           <Stack spacing={2.5} sx={{ p: 2, pb: 1 }}>
             <Stack
