@@ -27,13 +27,12 @@ import {
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
 import { WalletAmount, WalletInstructions } from "@/features/marketplace/components/WalletInitialPayment";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
-import { installmentsPrimary } from "./components/ConsumptionSummary";
 import { InstallmentsHeader } from "./components/InstallmentsHeader";
 import { InstallmentsScreen } from "./components/InstallmentsScreen";
-import { pillButton, StateCard } from "./components/StateCard";
+import { getPillButtonSx, StateCard } from "./components/StateCard";
 import {
   useConsumptionDetail,
   useInstallmentsCache,
@@ -53,12 +52,12 @@ import {
   normalizePaymentSelection,
   paymentBackLink,
   paymentSelectionToQuery,
+  supportsPartialAmountOption,
   type PaymentOrigin,
 } from "./paymentOptions";
 import type { PaymentSelection } from "./paymentOptions";
 import { formatReportedInstallments } from "./reportOutcome";
 
-const { color } = homeVisualTokens;
 const methodLabels: Readonly<Record<PaymentMethod, string>> = {
   mobile: "Pago móvil",
   transfer: "Transferencia",
@@ -100,13 +99,16 @@ function InstructionRows({
   copiedKey: string | null;
   onCopy: (row: InstructionRow) => void;
 }>) {
+  const { brand } = useBrandTheme();
+  const { color } = brand;
+
   return (
     <Box
       component="dl"
       sx={{
         m: 0,
         px: 1.5,
-        borderRadius: `${homeVisualTokens.radius.inset}px`,
+        borderRadius: `${brand.radius.inset}px`,
         bgcolor: color.neutralSurface,
       }}
     >
@@ -138,7 +140,7 @@ function InstructionRows({
               aria-label={copied ? `${row.label} copiado` : `Copiar ${row.label.toLowerCase()}`}
               onClick={() => onCopy(row)}
               size="small"
-              sx={{ flexShrink: 0, width: 36, height: 36, color: copied ? color.positive : installmentsPrimary }}
+              sx={{ flexShrink: 0, width: 36, height: 36, color: copied ? color.positive : color.installmentsPrimary }}
             >
               {copied ? <CheckRounded fontSize="small" /> : <ContentCopyRounded fontSize="small" />}
             </IconButton>
@@ -173,6 +175,11 @@ export function PaymentInstructionsView({
   origin,
   walletRequested = false,
 }: PaymentInstructionsViewProps) {
+  const { brand, brandId } = useBrandTheme();
+  const { color } = brand;
+  const primary = color.installmentsPrimary;
+  const pillSx = getPillButtonSx(primary);
+
   const detail = useConsumptionDetail(consumptionId);
   const paymentData = usePaymentData(consumptionId);
   const { paymentSelections } = useInstallmentsCache();
@@ -197,7 +204,7 @@ export function PaymentInstructionsView({
       return (
         <StateCard
           action={unconfigured ? (
-            <Button component={Link} href={back.href} sx={pillButton} variant="contained">
+            <Button component={Link} href={back.href} sx={pillSx} variant="contained">
               {back.label}
             </Button>
           ) : (
@@ -207,7 +214,7 @@ export function PaymentInstructionsView({
                 if (paymentData.status === "error") paymentData.retry();
               }}
               startIcon={<ReplayRounded />}
-              sx={pillButton}
+              sx={pillSx}
               variant="contained"
             >
               Reintentar
@@ -223,12 +230,13 @@ export function PaymentInstructionsView({
     }
 
     const { quote, destination } = paymentData.data;
-    const choices = createPaymentChoices(quote);
+    const allowPartialAmount = supportsPartialAmountOption(brandId, quote);
+    const choices = createPaymentChoices(quote, { allowPartialAmount });
     if (!choices) {
       return (
         <StateCard
           action={(
-            <Button component={Link} href="/installments" sx={pillButton} variant="contained">
+            <Button component={Link} href="/installments" sx={pillSx} variant="contained">
               Ver mis cuotas
             </Button>
           )}
@@ -243,15 +251,16 @@ export function PaymentInstructionsView({
       choices,
       requestedSelection ?? paymentSelections[consumptionId],
     );
+    const isPartialAmount = selection.option === "MONTO";
     const option = getSelectedOption(quote, selection)!;
     const breakdown = createAmountBreakdown(option);
-    // 1dfppz4ky1p: la wallet solo aparece si Core la ofrece (cuotas del marketplace con wallet de cobro).
-    const walletOffer = getWalletOffer(paymentData.data.wallet, option);
+    // Los abonos libres (MONTO) en TCP solo se reportan en bolívares (no por wallet).
+    const walletOffer = isPartialAmount ? null : getWalletOffer(paymentData.data.wallet, option);
     const methods = getAvailableMethods(destination, walletOffer !== null);
     const activeMethod = methods.includes(method) ? method : "mobile";
     const rows = activeMethod === "wallet"
       ? []
-      : createInstructionRows(destination, breakdown.totalBs, activeMethod);
+      : createInstructionRows(destination, isPartialAmount ? null : breakdown.totalBs, activeMethod);
     const reportQuery = `${paymentSelectionToQuery(selection, origin)}${activeMethod === "wallet" ? "&method=wallet" : ""}`;
     const hasPaymentInReview = detail.data.installments.some((item) => item.status === "EN_REVISION");
 
@@ -267,22 +276,42 @@ export function PaymentInstructionsView({
             aria-labelledby="payment-amount-title"
             sx={{
               p: 2.5,
-              borderRadius: `${homeVisualTokens.radius.card}px`,
-              bgcolor: installmentsPrimary,
+              borderRadius: `${brand.radius.card}px`,
+              bgcolor: primary,
               color: color.white,
             }}
           >
             <Typography id="payment-amount-title" sx={{ fontSize: "0.875rem", fontWeight: 500 }}>
-              Monto a pagar
+              {isPartialAmount ? "Abono a tu línea" : "Monto a pagar"}
             </Typography>
             <Typography
-              sx={{ fontSize: "1.5rem", fontWeight: 800, lineHeight: 1.15 }}
+              sx={{ fontSize: isPartialAmount ? "1.375rem" : "1.5rem", fontWeight: 800, lineHeight: 1.15 }}
             >
-              {breakdown.total}
+              {isPartialAmount ? "Monto libre a transferir" : breakdown.total}
             </Typography>
             <Typography sx={{ mt: 0.5, fontSize: "0.8125rem", opacity: 0.9 }}>
-              {detail.data.consumption.label} · {breakdown.description}
+              {isPartialAmount
+                ? `${detail.data.consumption.label} · Saldo pendiente: ${breakdown.total}`
+                : `${detail.data.consumption.label} · ${breakdown.description}`}
             </Typography>
+            {isPartialAmount ? (
+              <Typography sx={{ mt: 1, pt: 1, borderTop: `1px solid ${alpha(color.white, 0.22)}`, fontSize: "0.75rem", opacity: 0.95 }}>
+                Orden de aplicación: comisiones → intereses → mora → capital.
+              </Typography>
+            ) : breakdown.lines.length > 1 && (
+              <Stack
+                component="dl"
+                spacing={0.4}
+                sx={{ mt: 1.25, mb: 0, pt: 1, borderTop: `1px solid ${alpha(color.white, 0.22)}` }}
+              >
+                {breakdown.lines.map((line) => (
+                  <Stack direction="row" key={line.label} sx={{ justifyContent: "space-between", fontSize: "0.75rem", opacity: 0.95 }}>
+                    <Typography component="dt" sx={{ fontSize: "inherit" }}>{line.label}</Typography>
+                    <Typography component="dd" sx={{ m: 0, fontSize: "inherit", fontWeight: 600 }}>{line.amount}</Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
           </Box>
         )}
 
@@ -297,7 +326,7 @@ export function PaymentInstructionsView({
           component="section"
           aria-label="Datos para pagar"
           sx={{
-            borderRadius: `${homeVisualTokens.radius.card}px`,
+            borderRadius: `${brand.radius.card}px`,
             bgcolor: color.white,
             boxShadow: `0 8px 24px ${alpha(color.navy, 0.08)}`,
           }}
@@ -324,7 +353,7 @@ export function PaymentInstructionsView({
                       textTransform: "none",
                     },
                     "& .Mui-selected": {
-                      bgcolor: `${installmentsPrimary} !important`,
+                      bgcolor: `${primary} !important`,
                       color: `${color.white} !important`,
                     },
                   }}
@@ -350,7 +379,7 @@ export function PaymentInstructionsView({
                     onClick={() => void copy("all", createCopyAllText(rows), "Datos copiados")}
                     size="small"
                     startIcon={copiedKey === "all" ? <CheckRounded /> : <ContentCopyRounded />}
-                    sx={{ alignSelf: "center", minHeight: 36, borderRadius: 99, color: installmentsPrimary, fontWeight: 600 }}
+                    sx={{ alignSelf: "center", minHeight: 36, borderRadius: 99, color: primary, fontWeight: 600 }}
                   >
                     Copiar todos los datos
                   </Button>
@@ -369,7 +398,7 @@ export function PaymentInstructionsView({
             component={Link}
             fullWidth
             href={`/installments/${consumptionId}/report?${reportQuery}`}
-            sx={pillButton}
+            sx={pillSx}
             variant="contained"
           >
             Ya pagué · Reportar pago

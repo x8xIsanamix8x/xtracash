@@ -23,6 +23,7 @@ import {
 } from "@mui/material";
 
 import { PrimaryFinancialCard } from "@/components/PrimaryFinancialCard";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import { getMobilePaymentRestrictionMessage } from "../accessStatus";
 import {
   formatAmountInput,
@@ -107,6 +108,7 @@ export function RecipientDetailsStep({
   onSelectContact,
   onSelectIcon,
 }: RecipientDetailsStepProps) {
+  const { brand } = useBrandTheme();
   const recipientListRef = useRef<HTMLDivElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const accessCopy = accessStatus === "active"
@@ -203,7 +205,7 @@ export function RecipientDetailsStep({
               const firstName = contact.name.trim().split(/\s+/)[0] || contact.name;
               return (
                 <Button aria-label={`Seleccionar a ${contact.name}`} aria-pressed={selected} disabled={isSubmitting} key={contact.id} onClick={() => onSelectContact(contact.id)} sx={{ flex: "0 0 64px", minWidth: 64, minHeight: 70, p: 0, display: "flex", flexDirection: "column", gap: 0.75, color: "secondary.main", scrollSnapAlign: "start" }} type="button" variant="text">
-                  <Box aria-hidden="true" sx={{ width: 44, height: 44, display: "grid", placeItems: "center", borderRadius: "50%", bgcolor: selected ? "#FF7900" : "primary.main", color: "common.white", fontSize: 17, fontWeight: 700, boxShadow: selected ? "0 0 0 3px #fff, 0 0 0 5px #FF7900" : "none" }}>{firstName.charAt(0).toLocaleUpperCase("es")}</Box>
+                  <Box aria-hidden="true" sx={{ width: 44, height: 44, display: "grid", placeItems: "center", borderRadius: "50%", bgcolor: selected ? brand.color.accent : "primary.main", color: "common.white", fontSize: 17, fontWeight: 700, boxShadow: selected ? `0 0 0 3px #fff, 0 0 0 5px ${brand.color.accent}` : "none" }}>{firstName.charAt(0).toLocaleUpperCase("es")}</Box>
                   <Typography component="span" sx={{ width: "100%", color: selected ? "secondary.main" : "text.secondary", fontSize: 11, lineHeight: 1.2, textAlign: "center", textTransform: "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{firstName}</Typography>
                 </Button>
               );

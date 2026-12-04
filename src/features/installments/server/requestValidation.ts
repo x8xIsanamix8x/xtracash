@@ -12,7 +12,12 @@ import { parsePaymentSupport } from "./paymentSupportValidation";
 const amountPattern = /^(0|[1-9]\d*)\.(\d{2})$/;
 /** Igual que Core: letra V, E, P, J, G o C, guion opcional y de 1 a 9 dígitos. */
 const payerDocumentPattern = /^[VEPJGC]-?\d{1,9}$/;
-const paymentOptions = new Set<PaymentOptionKind>(["PROXIMA", "CUOTAS", "TODAS"]);
+const bsPaymentOptions = new Set<PaymentOptionKind>(["PROXIMA", "CUOTAS", "TODAS", "MONTO"]);
+const walletPaymentOptions = new Set<Exclude<PaymentOptionKind, "MONTO">>([
+  "PROXIMA",
+  "CUOTAS",
+  "TODAS",
+]);
 
 function isPositiveAmount(value: unknown): value is string {
   if (typeof value !== "string") return false;
@@ -45,7 +50,7 @@ export function validateCreateInstallmentReportRequest(
   if (
     !isRecord(value)
     || typeof value.option !== "string"
-    || !paymentOptions.has(value.option as PaymentOptionKind)
+    || !bsPaymentOptions.has(value.option as PaymentOptionKind)
     || !isPositiveAmount(value.amountBs)
     || typeof value.senderBank !== "string"
     || !/^\d{4}$/.test(value.senderBank)
@@ -107,14 +112,14 @@ export function validateWalletInstallmentReportRequest(
   if (
     !isRecord(value)
     || typeof value.option !== "string"
-    || !paymentOptions.has(value.option as PaymentOptionKind)
+    || !walletPaymentOptions.has(value.option as Exclude<PaymentOptionKind, "MONTO">)
     || !isValidInstallmentCount(value.option as PaymentOptionKind, value.installmentCount)
     || !isWalletInitialPaymentRequest(value.pago)
     || !isAllowedPaymentDate((value.pago as Record<string, unknown>).fechaPago as string, today)
   ) {
     return { ok: false };
   }
-  const option = value.option as PaymentOptionKind;
+  const option = value.option as Exclude<PaymentOptionKind, "MONTO">;
   const pago = value.pago as CreateWalletInstallmentReportRequest["pago"];
   return {
     ok: true,

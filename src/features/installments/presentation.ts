@@ -27,6 +27,7 @@ const consumptionStatusPresentation = {
 export type ScheduleStatusKind =
   | "paid"
   | "next"
+  | "partial"
   | "pending"
   | "overdue"
   | "late"
@@ -35,6 +36,7 @@ export type ScheduleStatusKind =
 const scheduleStatusLabels: Readonly<Record<ScheduleStatusKind, string>> = {
   paid: "Pagada",
   next: "Próxima",
+  partial: "Abonada",
   pending: "Pendiente",
   overdue: "Vencida",
   late: "En mora",
@@ -58,6 +60,7 @@ export function formatLongDate(value: string): string {
 function getScheduleStatusKind(installment: ScheduleInstallment): ScheduleStatusKind {
   const kinds: Readonly<Record<InstallmentStatus, ScheduleStatusKind>> = {
     PAGADA: "paid",
+    ABONADA: "partial",
     PENDIENTE: "pending",
     VENCIDA: "overdue",
     EN_MORA: "late",
@@ -78,8 +81,9 @@ export type ScheduleItem = Readonly<{
   accessibleLabel: string;
   amount: string;
   status: Readonly<{ kind: ScheduleStatusKind; label: string }>;
+  isNext: boolean;
   paidOnLabel: string | null;
-  /** Se puede tocar para pagar (pendiente, vencida o en mora). */
+  /** Se puede tocar para pagar (pendiente, abonada, vencida o en mora). */
   isPayable: boolean;
 }>;
 
@@ -123,8 +127,14 @@ function toScheduleItem(installment: ScheduleInstallment): ScheduleItem {
     ].filter(Boolean).join(", "),
     amount,
     status: { kind, label: statusLabel },
+    isNext: installment.isNext,
     paidOnLabel,
-    isPayable: kind === "next" || kind === "pending" || kind === "overdue" || kind === "late",
+    isPayable:
+      kind === "next"
+      || kind === "partial"
+      || kind === "pending"
+      || kind === "overdue"
+      || kind === "late",
   };
 }
 

@@ -20,6 +20,7 @@ import type { SlideProps } from "@mui/material/Slide";
 import {
   paymentIconComponents,
 } from "@/features/payment-purpose/PaymentPurposeIcon";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import {
   getPaymentIconLabel,
   paymentIconOptionIds,
@@ -49,6 +50,7 @@ export function PaymentIconSelector({
   selectedIcon,
   onSelect,
 }: PaymentIconSelectorProps) {
+  const { brand } = useBrandTheme();
   const [open, setOpen] = useState(false);
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const selectedOption = iconOptions.find((option) => option.id === selectedIcon);
@@ -78,9 +80,9 @@ export function PaymentIconSelector({
         borderRadius: "50%",
         bgcolor: "common.white",
         color: "primary.main",
-        border: selectedIcon === id ? "2px solid #FF7900" : "2px solid transparent",
+        border: selectedIcon === id ? `2px solid ${brand.color.accent}` : "2px solid transparent",
         boxShadow: "0 0.25rem 0.75rem rgba(10, 12, 71, 0.14)",
-        "&:hover": { bgcolor: "#ECEBFF" },
+        "&:hover": { bgcolor: brand.color.surfaceTint },
       }}
       type="button"
       variant="text"
@@ -135,7 +137,7 @@ export function PaymentIconSelector({
             bgcolor: "common.white",
             color: "primary.main",
             boxShadow: "0 0.25rem 0.75rem rgba(10, 12, 71, 0.14)",
-            "&:hover": { bgcolor: "#ECEBFF" },
+            "&:hover": { bgcolor: brand.color.surfaceTint },
           }}
           type="button"
           variant="text"

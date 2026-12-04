@@ -18,10 +18,10 @@ import { syncPushSubscription } from "@/features/notifications/push/pushNotifica
 import { getProfilePersonalInfo, ProfileServiceError } from "@/features/profile/services/profile";
 import { PushNotificationsGuide } from "@/features/notifications/push/PushNotificationsGuide";
 import { PwaInstallGuide } from "@/features/pwa/PwaInstallGuide";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { NewBusinessHomeDashboard } from "./components/NewBusinessHomeDashboard";
 import { newBusinessHomeMocks } from "./data/newBusinessHomeMocks";
-import { homeVisualTokens } from "./homeVisualTokens";
 import { createNewBusinessHomeViewModel } from "./newBusinessViewModel";
 import type { HomeDashboardViewModel } from "./newBusinessTypes";
 import { getNewBusinessHomeData, NewBusinessHomeError } from "./services/newBusinessHome";
@@ -31,6 +31,7 @@ import type { OnboardingMasterProgress } from "./types";
 
 export function HomeView() {
   const router = useRouter();
+  const { brand, setBrandId } = useBrandTheme();
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [showMarketplacePromo, setShowMarketplacePromo] = useState(false);
   const [homeViewModel, setHomeViewModel] = useState<HomeDashboardViewModel | null>(null);
@@ -122,6 +123,7 @@ export function HomeView() {
     void getNewBusinessHomeData(controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
+        setBrandId(data.brand ?? "default");
         setHomeViewModel(createNewBusinessHomeViewModel(data));
         setSummaryState("ready");
         setIsSummaryLoaded(true);
@@ -142,7 +144,7 @@ export function HomeView() {
         setSummaryState("error");
       });
     return () => controller.abort();
-  }, [summaryRetry, router]);
+  }, [summaryRetry, router, setBrandId]);
 
   useEffect(() => {
     const animationFrame = window.requestAnimationFrame(() => {
@@ -159,7 +161,7 @@ export function HomeView() {
       component="main"
       sx={{
         minHeight: "100dvh",
-        bgcolor: homeVisualTokens.color.surfaceTint,
+        bgcolor: brand.color.surfaceTint,
         pt: "calc(16px + env(safe-area-inset-top))",
         pb: `calc(${APP_BOTTOM_NAVIGATION_HEIGHT + 40}px + env(safe-area-inset-bottom))`,
       }}

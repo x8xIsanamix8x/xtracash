@@ -6,7 +6,7 @@ import { formatBolivars } from "../home/presentation";
 import { shortMonths } from "./presentation";
 import type { CalendarInstallment, FinancingSchedule } from "./types";
 
-export type CalendarStatus = "late" | "overdue" | "next" | "pending" | "review" | "paid";
+export type CalendarStatus = "late" | "overdue" | "next" | "partial" | "pending" | "review" | "paid";
 
 export type CalendarEntry = Readonly<{
   installmentId: string;
@@ -72,15 +72,16 @@ export const statusLabels: Readonly<Record<CalendarStatus, string>> = {
   late: "En mora",
   overdue: "Vencida",
   next: "Próxima",
+  partial: "Abonada",
   pending: "Pendiente",
   review: "En revisión",
   paid: "Pagada",
 };
 
 /** Del más urgente al menos urgente (D-1). */
-const urgency: readonly CalendarStatus[] = ["late", "overdue", "next", "pending", "review", "paid"];
+const urgency: readonly CalendarStatus[] = ["late", "overdue", "next", "partial", "pending", "review", "paid"];
 
-const payable = new Set<CalendarStatus>(["late", "overdue", "next", "pending"]);
+const payable = new Set<CalendarStatus>(["late", "overdue", "next", "partial", "pending"]);
 
 export function isPayable(status: CalendarStatus): boolean {
   return payable.has(status);
@@ -131,6 +132,9 @@ function statusOf(
       return "review";
     case "EN_MORA":
       return "late";
+    case "ABONADA":
+      if (installment.dueDate < today) return schedule.status === "VENCIDO_CON_MORA" ? "late" : "overdue";
+      return "partial";
     case "VENCIDA":
       return schedule.status === "VENCIDO_CON_MORA" ? "late" : "overdue";
     default:
@@ -146,7 +150,7 @@ function getNextDueDate(schedules: readonly FinancingSchedule[], today: string):
   for (const schedule of schedules) {
     for (const installment of schedule.installments) {
       if (
-        installment.status === "PENDIENTE"
+        (installment.status === "PENDIENTE" || installment.status === "ABONADA")
         && installment.dueDate >= today
         && (next === null || installment.dueDate < next)
       ) {
@@ -158,13 +162,20 @@ function getNextDueDate(schedules: readonly FinancingSchedule[], today: string):
 }
 
 /** Todas las cuotas de todas las compras, cada una en su día (B-1). */
-export function createCalendarEntries(schedules: readonly FinancingSchedule[], today: string): CalendarEntry[] {
+export function createCalendarEntries(
+  schedules: readonly FinancingSchedule[],
+  today: string,
+  options?: Readonly<{ allowPartialMora?: boolean }>,
+): CalendarEntry[] {
   const nextDueDate = getNextDueDate(schedules, today);
   return schedules.flatMap((schedule, order) => {
-    // Con un pago en revisión no se puede reportar otro de esa compra; en mora solo se paga todo.
+    // Con un pago en revisión no se puede reportar otro de esa compra; en mora solo se paga todo salvo en TCP (`allowPartialMora`).
     const inReview = schedule.installments.some((item) => item.status === "EN_REVISION");
-    const onlyAll = schedule.status === "VENCIDO_CON_MORA"
-      || schedule.installments.some((item) => item.status === "EN_MORA");
+    const onlyAll = !options?.allowPartialMora
+      && (
+        schedule.status === "VENCIDO_CON_MORA"
+        || schedule.installments.some((item) => item.status === "EN_MORA")
+      );
     return schedule.installments.map((installment) => {
       const status = statusOf(installment, schedule, nextDueDate, today);
       return {

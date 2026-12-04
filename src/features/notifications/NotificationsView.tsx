@@ -26,12 +26,13 @@ import {
   Typography,
 } from "@mui/material";
 
+import { alpha } from "@mui/material/styles";
 import { APP_BOTTOM_NAVIGATION_HEIGHT, AppBottomNavigation } from "@/components/AppBottomNavigation";
 import { AppBackButton } from "@/components/AppBackButton";
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
 import { PaymentPurposeIcon } from "@/features/payment-purpose/PaymentPurposeIcon";
 import type { PaymentIconId } from "@/features/payment-purpose/types";
 import { sessionExpiredUrl } from "@/lib/accessNotificationNavigation";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import type { NotificationItem, NotificationsPage } from "./types";
 import {
@@ -69,6 +70,8 @@ function NotificationPurposeIcon({
   notification,
   showUnread = false,
 }: Readonly<{ notification: NotificationItem; showUnread?: boolean }>) {
+  const { brand } = useBrandTheme();
+
   return (
     <Box
       aria-hidden="true"
@@ -80,7 +83,7 @@ function NotificationPurposeIcon({
         display: "grid",
         placeItems: "center",
         borderRadius: 2,
-        bgcolor: homeVisualTokens.color.neutralSurface,
+        bgcolor: brand.color.neutralSurface,
       }}
     >
       <PaymentPurposeIcon iconId={getNotificationIconId(notification)} sx={{ fontSize: 28 }} />
@@ -108,6 +111,7 @@ function sortNewestFirst(items: readonly NotificationItem[]) {
 
 export function NotificationsView() {
   const router = useRouter();
+  const { brand } = useBrandTheme();
   const mainRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -332,7 +336,7 @@ export function NotificationsView() {
           ) : data?.items.length === 0 ? (
             <Card variant="outlined" sx={{ minHeight: 340, borderRadius: 2, display: "grid", placeItems: "center" }}>
               <Stack spacing={2} sx={{ maxWidth: 430, alignItems: "center", textAlign: "center", p: 3 }}>
-                <Box sx={{ width: 76, height: 76, borderRadius: "50%", display: "grid", placeItems: "center", color: "primary.main", bgcolor: "rgba(60, 68, 209, 0.10)" }}><NotificationsOffRounded sx={{ fontSize: 38 }} /></Box>
+                <Box sx={{ width: 76, height: 76, borderRadius: "50%", display: "grid", placeItems: "center", color: "primary.main", bgcolor: alpha(brand.color.primary, 0.1) }}><NotificationsOffRounded sx={{ fontSize: 38 }} /></Box>
                 <Typography component="h2" variant="h5" sx={{ color: "secondary.main", fontWeight: 700 }}>Notificaciones</Typography>
                 <Typography color="text.secondary">No tienes notificaciones disponibles por ahora.</Typography>
               </Stack>
@@ -346,7 +350,7 @@ export function NotificationsView() {
               )}
               {data?.items.map((notification) => {
                 return (
-                  <Card key={notification.id} sx={{ borderRadius: 2, bgcolor: notification.isRead ? "background.paper" : "rgba(60, 68, 209, 0.06)", border: "1px solid", borderColor: notification.isRead ? "rgba(2, 0, 77, 0.08)" : "rgba(60, 68, 209, 0.24)", boxShadow: "none" }}>
+                  <Card key={notification.id} sx={{ borderRadius: 2, bgcolor: notification.isRead ? "background.paper" : alpha(brand.color.primary, 0.06), border: "1px solid", borderColor: notification.isRead ? alpha(brand.color.navy, 0.08) : alpha(brand.color.primary, 0.24), boxShadow: "none" }}>
                     <CardActionArea aria-label={`${notification.subject}, ${notification.isRead ? "leída" : "no leída"}`} onClick={() => openNotification(notification)}>
                       <CardContent sx={{ p: { xs: 1.75, sm: 2.25 }, "&:last-child": { pb: { xs: 1.75, sm: 2.25 } } }}>
                         <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>

@@ -18,19 +18,16 @@ import {
 } from "@mui/material";
 
 import { pillFieldSx } from "@/features/auth/shared/pillFieldSx";
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
 import { formatBolivars } from "@/features/home/presentation";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import type { ConsumptionDetailViewModel } from "../presentation";
 import type { ReportFormErrors, ReportFormField, ReportFormValues } from "../reportForm";
 import { firstErrorField, reportPhoneMaxLength } from "../reportForm";
 import type { SourceBank } from "../types";
-import { ConsumptionSummary, installmentsPrimary } from "./ConsumptionSummary";
+import { ConsumptionSummary } from "./ConsumptionSummary";
 import { PaymentSupportField } from "./PaymentSupportField";
-import { pillButton } from "./StateCard";
-
-const { color } = homeVisualTokens;
-const fieldSx = pillFieldSx(color.neutralSurface);
+import { getPillButtonSx } from "./StateCard";
 
 /** Monto esperado a la fecha elegida: se vuelve a calcular al cambiar la fecha. */
 export type ExpectedAmount =
@@ -45,6 +42,7 @@ type ReportFormProps = Readonly<{
   header: ConsumptionDetailViewModel["header"];
   /** "Cuota 01 a 02 · hasta el 22 oct." */
   payingLabel: string;
+  isPartialAmount?: boolean;
   values: ReportFormValues;
   /** Lo que muestra el campo monto (prellenado mientras el usuario no lo edite). */
   amountInput: string;
@@ -67,6 +65,7 @@ type ReportFormProps = Readonly<{
 export function ReportForm({
   header,
   payingLabel,
+  isPartialAmount = false,
   values,
   amountInput,
   errors,
@@ -84,6 +83,11 @@ export function ReportForm({
   onReceiptRemove,
   onSubmit,
 }: ReportFormProps) {
+  const { brand } = useBrandTheme();
+  const { color } = brand;
+  const fieldSx = pillFieldSx(color.neutralSurface);
+  const pillSx = getPillButtonSx(color.installmentsPrimary);
+
   const bankRef = useRef<HTMLInputElement>(null);
   const referenceRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
@@ -214,9 +218,11 @@ export function ReportForm({
         <TextField
           error={Boolean(errors.amount)}
           fullWidth
-          helperText={errors.amount ?? (expected.status === "ready"
-            ? `Monto de la opción a esa fecha: ${formatBolivars(expected.amountBs)}`
-            : undefined)}
+          helperText={errors.amount ?? (isPartialAmount
+            ? "Abono libre (Bs. ≥ 0,01). Se aplica en orden: comisiones → intereses → mora → capital."
+            : expected.status === "ready"
+              ? `Monto de la opción a esa fecha: ${formatBolivars(expected.amountBs)}`
+              : undefined)}
           inputRef={amountRef}
           label="Monto (Bs.)"
           onChange={(event) => onChange("amount", event.target.value)}
@@ -259,10 +265,12 @@ export function ReportForm({
                 checked={values.confirmed}
                 onChange={(event) => onChange("confirmed", event.target.checked)}
                 slotProps={{ input: { ref: confirmedRef } }}
-                sx={{ "&.Mui-checked": { color: installmentsPrimary } }}
+                sx={{ "&.Mui-checked": { color: color.installmentsPrimary } }}
               />
             )}
-            label="El monto corresponde a la opción seleccionada"
+            label={isPartialAmount
+              ? "Confirmo el monto que transferí"
+              : "El monto corresponde a la opción seleccionada"}
             slotProps={{ typography: { sx: { color: color.navy, fontSize: "0.8125rem" } } }}
           />
           {errors.confirmed && <FormHelperText error sx={{ mx: 2 }}>{errors.confirmed}</FormHelperText>}
@@ -272,7 +280,7 @@ export function ReportForm({
           disabled={!canSubmit}
           fullWidth
           startIcon={submitting ? <CircularProgress color="inherit" size={18} /> : undefined}
-          sx={pillButton}
+          sx={pillSx}
           type="submit"
           variant="contained"
         >

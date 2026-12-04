@@ -1,3 +1,4 @@
+import { resolveBrandIdFromRawSummary } from "../../theme/brandResolution";
 import { normalizePaymentIconId } from "../mobile-payment/paymentPurpose";
 import type { NewBusinessHomeData } from "./newBusinessTypes";
 
@@ -63,5 +64,13 @@ export function parseNewBusinessHomeData(value: unknown): NewBusinessHomeData | 
     return { consumptionId: item.consumptionId, icon, label: item.label.trim(), amount, installments, paidInstallments, nextPaymentDate, nextPaymentAmount: nextAmount, status };
   });
   if (consumptions.some((item) => item === null)) return null;
-  return { fullName: value.fullName.trim(), balance: { available, totalCredit, status: balanceStatus }, consumptions: consumptions as NonNullable<typeof consumptions[number]>[], debt: { total: totalDebt }, onboardingMaster };
+  const brand = resolveBrandIdFromRawSummary(value);
+  return {
+    fullName: value.fullName.trim(),
+    ...(brand !== "default" ? { brand } : {}),
+    balance: { available, totalCredit, status: balanceStatus },
+    consumptions: consumptions as NonNullable<typeof consumptions[number]>[],
+    debt: { total: totalDebt },
+    onboardingMaster,
+  };
 }

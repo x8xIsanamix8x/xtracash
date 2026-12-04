@@ -1,7 +1,9 @@
+"use client";
+
 import { Avatar, Box, Card, Stack, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
-import { themeTokens } from "@/theme/tokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import type { ProfileData } from "../types";
 
@@ -10,6 +12,8 @@ type ProfileSummaryProps = Readonly<{
 }>;
 
 export function ProfileSummary({ user }: ProfileSummaryProps) {
+  const { brand } = useBrandTheme();
+
   return (
     <Card
       component="section"
@@ -52,7 +56,7 @@ export function ProfileSummary({ user }: ProfileSummaryProps) {
           width: 12,
           aspectRatio: "1",
           borderRadius: "50%",
-          bgcolor: themeTokens.color.accent,
+          bgcolor: brand.color.accent,
         }}
       />
       <Stack

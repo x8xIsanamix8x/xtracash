@@ -1,3 +1,5 @@
+"use client";
+
 import type { MouseEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -5,7 +7,7 @@ import { ShoppingBagOutlined } from "@mui/icons-material";
 import { BottomNavigation, BottomNavigationAction, Paper } from "@mui/material";
 import type { SvgIconComponent } from "@mui/icons-material";
 
-import { themeTokens } from "@/theme/tokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 export type AppDestination =
   | "home"
@@ -77,6 +79,7 @@ export function AppBottomNavigation({
   variant = "standard",
   onNavigate,
 }: AppBottomNavigationProps) {
+  const { brand } = useBrandTheme();
   const navigationHeight = variant === "marketplace" ? MARKETPLACE_BOTTOM_NAVIGATION_HEIGHT : APP_BOTTOM_NAVIGATION_HEIGHT;
   const handleNavigation = (
     event: MouseEvent<HTMLElement>,
@@ -104,7 +107,7 @@ export function AppBottomNavigation({
         mx: "auto",
         borderRadius: 0,
         borderTop: "1px solid rgba(255, 255, 255, 0.12)",
-        bgcolor: themeTokens.color.brandDeep,
+        bgcolor: brand.color.brandDeep,
         pb: "env(safe-area-inset-bottom)",
         overflow: "hidden",
       }}
@@ -114,7 +117,7 @@ export function AppBottomNavigation({
         value={activeItem}
         sx={{
           height: navigationHeight,
-          bgcolor: themeTokens.color.brandDeep,
+          bgcolor: brand.color.brandDeep,
         }}
       >
         {(variant === "marketplace" ? marketplaceNavigationItems : navigationItems).map((item) => (

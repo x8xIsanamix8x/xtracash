@@ -32,8 +32,9 @@ import {
   appDestinationHref,
   type AppDestination,
 } from "@/components/AppBottomNavigation";
+import { BrandLogo } from "@/components/BrandLogo";
 import { sessionExpiredUrl } from "@/lib/accessNotificationNavigation";
-import { themeTokens } from "@/theme/tokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import {
   getMobilePaymentRestrictionMessage,
   isMobilePaymentAccessAllowed,
@@ -170,6 +171,7 @@ function initiationErrorMessage(error: MobilePaymentServiceError) {
 
 export function MobilePaymentView() {
   const router = useRouter();
+  const { brand, brandId, setBrandId } = useBrandTheme();
   const [contextStatus, setContextStatus] =
     useState<PaymentContextStatus>("loading");
   const [step, setStep] = useState<MobilePaymentStep>("details");
@@ -292,6 +294,7 @@ export function MobilePaymentView() {
         setAvailableLabel(formatBsAmount(paymentContext.availableBs));
         setAccessStatus(paymentContext.accessStatus);
         setIsTcp(paymentContext.isTcp);
+        if (paymentContext.isTcp) setBrandId("la-mundial");
         setBanks(paymentContext.banks);
         setDirectoryEntries(paymentContext.contacts);
         setDirectoryStatus(paymentContext.contacts.length > 0 ? "ready" : "empty");
@@ -324,7 +327,7 @@ export function MobilePaymentView() {
         }
       }
     })();
-  }, [router]);
+  }, [router, setBrandId]);
 
   useEffect(() => {
     void loadPaymentContext();
@@ -989,7 +992,7 @@ export function MobilePaymentView() {
         display: "flex",
         flexDirection: "column",
         bgcolor: isPaymentFlowReady
-          ? themeTokens.color.preLoginBackground
+          ? brand.color.surfaceTint
           : "background.default",
         pt: isPaymentFlowReady
             ? "max(2.1875rem, env(safe-area-inset-top))"
@@ -1041,13 +1044,17 @@ export function MobilePaymentView() {
               {step === "review" ? "Confirmar pago" : "Usar disponible"}
             </Typography>
             <Box sx={{ width: "2.75rem", display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
-              <Image
-                alt="Impúlsate"
-                height={32}
-                src="/icons/impulsate-icon-master.png"
-                style={{ borderRadius: "50%" }}
-                width={32}
-              />
+              {brandId === "default" ? (
+                <Image
+                  alt="Impúlsate"
+                  height={32}
+                  src="/icons/impulsate-icon-master.png"
+                  style={{ borderRadius: "50%" }}
+                  width={32}
+                />
+              ) : (
+                <BrandLogo decorative={false} size={32} />
+              )}
             </Box>
           </Stack>
         ) : (

@@ -24,6 +24,7 @@ const bankCodePattern = /^\d{4}$/;
 
 const installmentStatuses = new Set<InstallmentStatus>([
   "PENDIENTE",
+  "ABONADA",
   "VENCIDA",
   "EN_MORA",
   "EN_REVISION",
@@ -147,6 +148,7 @@ export function parsePaymentOption(value: unknown): PaymentOption | null {
   const interest = parseMoney(value.breakdown.interest);
   const lateFee = parseMoney(value.breakdown.lateFee);
   const reconnection = parseMoney(value.breakdown.reconnection);
+  const commissions = parseNullable(value.breakdown.commissions, parseMoney);
   const total = parseMoney(value.total);
   const installments = parseList(
     value.installments,
@@ -163,6 +165,7 @@ export function parsePaymentOption(value: unknown): PaymentOption | null {
     || !interest
     || !lateFee
     || !reconnection
+    || !commissions.ok
     || !total
   ) {
     return null;
@@ -172,7 +175,13 @@ export function parsePaymentOption(value: unknown): PaymentOption | null {
     installmentCount: value.installmentCount,
     installments,
     lastDueDate: value.lastDueDate,
-    breakdown: { capital, interest, lateFee, reconnection },
+    breakdown: {
+      capital,
+      interest,
+      lateFee,
+      reconnection,
+      ...(commissions.value ? { commissions: commissions.value } : {}),
+    },
     total,
     interestFree: value.interestFree,
     ...withWallet(parseWalletAmounts(value.wallet)),
