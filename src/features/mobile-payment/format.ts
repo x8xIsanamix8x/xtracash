@@ -211,16 +211,15 @@ export function formatTransactionDate(transactionDate: string) {
   } as const;
 }
 
-// TCP (1dfppz4nr96): la comisión se descuenta de lo que recibe el beneficiario.
+// TCP: desde el 2026-12-04 el beneficiario recibe el monto completo y la comisión se suma a la deuda.
 // El Core manda nivel 0 solo en TCP.
-export function tcpReceivedLabel(payment: Readonly<{ amountBs: string; feeBs: string; financing: Readonly<{ level: number }> }>) {
+export function tcpReceivedLabel(payment: Readonly<{ amountBs: string; financing: Readonly<{ level: number }> }>) {
   if (payment.financing.level !== 0) return null;
   const amount = parseAmountToMinorUnits(payment.amountBs);
-  const fee = parseAmountToMinorUnits(payment.feeBs);
-  return amount === null || fee === null ? null : formatMinorUnits(amount - fee);
+  return amount === null ? null : formatMinorUnits(amount);
 }
 
-// En el comprobante, si el total es el monto la comisión salió de lo enviado (TCP).
+// En el comprobante, si el total es el monto la comisión salió de lo enviado (TCP anterior al 2026-12-04).
 export function sentMinorUnits(result: Readonly<{ amountMinorUnits: number; feeMinorUnits: number; totalMinorUnits: number }>) {
   return result.feeMinorUnits > 0 && result.totalMinorUnits === result.amountMinorUnits
     ? result.amountMinorUnits - result.feeMinorUnits

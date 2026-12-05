@@ -141,10 +141,10 @@ test("mantiene legibles los labels de los campos de Pago Móvil", async () => {
   );
 });
 
-test("TCP (1dfppz4nr96): el beneficiario recibe el monto menos la comisión", async () => {
+test("TCP: el beneficiario recibe el monto completo; los comprobantes anteriores siguen sin la comisión", async () => {
   const { sentMinorUnits, tcpReceivedLabel } = await import("../../src/features/mobile-payment/format.ts");
-  assert.equal(tcpReceivedLabel({ amountBs: "93548.19", feeBs: "2806.45", financing: { level: 0 } }), "Bs. 90.741,74");
-  assert.equal(tcpReceivedLabel({ amountBs: "93548.19", feeBs: "2806.45", financing: { level: 3 } }), null);
+  assert.equal(tcpReceivedLabel({ amountBs: "93548.19", financing: { level: 0 } }), "Bs. 93.548,19");
+  assert.equal(tcpReceivedLabel({ amountBs: "93548.19", financing: { level: 3 } }), null);
   assert.equal(sentMinorUnits({ amountMinorUnits: 9354819, feeMinorUnits: 280645, totalMinorUnits: 9354819 }), 9074174);
   assert.equal(sentMinorUnits({ amountMinorUnits: 500000, feeMinorUnits: 15000, totalMinorUnits: 515000 }), 500000);
 });

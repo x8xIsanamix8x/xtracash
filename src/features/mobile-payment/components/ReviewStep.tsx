@@ -128,7 +128,7 @@ export function ReviewStep({
   onBack,
   onConfirm,
 }: ReviewStepProps) {
-  // TCP (1dfppz4nr96): receivedLabel solo viene en TCP, donde la comisión sale de lo que recibe el beneficiario.
+  // TCP: receivedLabel solo viene en TCP; el beneficiario recibe el monto completo y la comisión va en las cuotas.
   const isTcp = receivedLabel !== null;
   const dueDay = financing.installments[0]?.dueDate.slice(8);
   const recipientInitial = recipient.name.trim().charAt(0).toLocaleUpperCase("es");
@@ -310,7 +310,7 @@ export function ReviewStep({
               </Stack>
               <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.25 }}>
                 <ReviewRow label={isTcp ? "Monto solicitado" : "Monto a enviar"} value={amountLabel} />
-                <ReviewRow label={isTcp ? "Comisión (se descuenta del envío)" : "Comisión"} value={feeLabel} />
+                <ReviewRow label={isTcp ? "Comisión (se suma a tus cuotas)" : "Comisión"} value={feeLabel} />
                 {isTcp && <ReviewRow label="Recibe tu beneficiario" value={receivedLabel ?? ""} />}
                 <ReviewRow label="Total a descontar del disponible" value={totalLabel} />
               </Box>

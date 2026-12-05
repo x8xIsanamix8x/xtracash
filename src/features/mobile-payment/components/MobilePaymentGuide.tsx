@@ -209,7 +209,7 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
           {stepIndex === 0 && (
             <Box sx={{ mt: 2, p: 1.5, bgcolor: "rgba(255,255,255,0.08)", borderRadius: 3, textAlign: "center" }}>
               <Typography sx={{ fontSize: 12, fontWeight: 700 }}>{isTcp ? "El corte es el día 14 de cada mes." : "Los 15 días cuentan desde cada consumo."}</Typography>
-              <Typography sx={{ mt: 0.5, fontSize: 12, color: "#E1DFFF" }}>{isTcp ? "La comisión del Pago Móvil se descuenta de lo que recibe tu beneficiario." : "La comisión del Pago Móvil se mantiene."}</Typography>
+              <Typography sx={{ mt: 0.5, fontSize: 12, color: "#E1DFFF" }}>{isTcp ? "Tu beneficiario recibe el monto completo y la comisión se suma a tus cuotas." : "La comisión del Pago Móvil se mantiene."}</Typography>
             </Box>
           )}
 
