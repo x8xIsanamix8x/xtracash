@@ -11,6 +11,14 @@ import type {
 type StatusPresentation = Readonly<{ label: string; tone: ConsumptionCardTone }>;
 
 /** Como el Figma: "Cuota 01". */
+/** El día del mes en que vencen todas las cuotas, o null si no es un plan mensual a día fijo. */
+function monthlyDueDay(installments: readonly { dueDate: string }[]): number | null {
+  if (installments.length < 2) return null;
+  const days = new Set(installments.map((item) => item.dueDate.slice(8, 10)));
+  const months = new Set(installments.map((item) => item.dueDate.slice(0, 7)));
+  return days.size === 1 && months.size === installments.length ? Number([...days][0]) : null;
+}
+
 export function formatInstallmentNumber(number: number): string {
   return `Cuota ${String(number).padStart(2, "0")}`;
 }
@@ -154,9 +162,12 @@ export function createConsumptionDetailViewModel(
       icon: consumption.icon,
       statusLabel: isPaid ? consumptionStatusPresentation.PAGADO.label : status.label,
       tone: isPaid ? "positive" : status.tone,
-      installmentsSummary: consumption.everyDays
-        ? `${totalLabel} · cada ${consumption.everyDays} días`
-        : totalLabel,
+      installmentsSummary: monthlyDueDay(installments) !== null
+        // TCP (IMOV-619): las cuotas vencen el mismo día de cada mes; "cada 28 días" sería falso.
+        ? `${totalLabel} · el día ${monthlyDueDay(installments)} de cada mes`
+        : consumption.everyDays
+          ? `${totalLabel} · cada ${consumption.everyDays} días`
+          : totalLabel,
       pendingCapital: formatBolivars(debt.allPending?.breakdown.capital.bs ?? "0.00"),
     },
     schedule: [...installments]

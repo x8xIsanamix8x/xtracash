@@ -82,7 +82,7 @@ test("soporta estado ABONADA en contratos, detalle de consumo y calendario TCP",
   assert.equal(viewModel.schedule[0].isPayable, true);
 });
 
-test("parsea e incluye commissions (Comisiones de corte) en el desglose", async () => {
+test("parsea e incluye commissions (Comisiones) en el desglose", async () => {
   const body = await fixture("datos-pago-hoy");
   body.consumption.nextInstallment.breakdown.commissions = { bs: "1500.00", usd: "1.75" };
   body.consumption.nextInstallment.total = { bs: "35872.09", usd: "41.98" };
@@ -97,7 +97,7 @@ test("parsea e incluye commissions (Comisiones de corte) en el desglose", async 
   const breakdown = createAmountBreakdown(paymentData.quote.nextInstallment);
   assert.deepEqual(breakdown.lines, [
     { label: "Capital", amount: "Bs. 34.372,09" },
-    { label: "Comisiones de corte", amount: "Bs. 1.500,00" },
+    { label: "Comisiones", amount: "Bs. 1.500,00" },
   ]);
 });
 

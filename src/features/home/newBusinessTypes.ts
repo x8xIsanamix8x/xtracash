@@ -16,6 +16,16 @@ export type HomeConsumptionStatus =
 
 export type HomeConsumptionIconName = PaymentIconId;
 
+/** El corte de TCP (IMOV-619) tal como lo entrega el Core en el estado de cuenta. */
+export type HomeCycle = Readonly<{
+  cutDate: string;
+  paymentDueDate: string | null;
+  minimumPayment: HomeMoney;
+  totalPayment: HomeMoney;
+  consumptions: readonly Readonly<{ id: string; date: string; label: string; amount: HomeMoney }>[];
+  consumptionsTotal: HomeMoney;
+}>;
+
 /**
  * Modelo de presentación preparado para el contrato futuro del Home.
  * USD se conserva como dato, pero esta maqueta solo presenta bolívares.
@@ -43,6 +53,8 @@ export type NewBusinessHomeData = Readonly<{
   debt: Readonly<{
     total: HomeMoney;
   }>;
+  /** Solo en TCP; null o ausente en los demás productos. */
+  cycle?: HomeCycle | null;
 }>;
 
 export type HomeMockScenario =
@@ -87,6 +99,14 @@ export type HomeDashboardViewModel = Readonly<{
     total: string;
     nextPaymentDate: string | null;
     nextPaymentAmount: string | null;
+  }> | null;
+  cycle: Readonly<{
+    cutDate: string;
+    paymentDueDate: string | null;
+    minimumPayment: string;
+    totalPayment: string;
+    consumptions: readonly Readonly<{ id: string; date: string; label: string; amount: string }>[];
+    consumptionsTotal: string;
   }> | null;
   showReportInstallmentAction: boolean;
 }>;

@@ -374,7 +374,7 @@ export function ReviewStep({
 
               {isTcp && (
                 <Typography color="text.secondary" variant="body2">
-                  Si el día 14 tu cuota del mes sigue pendiente, se le suman la comisión administrativa y la de corte.
+                  Cada cuota ya incluye el interés y las comisiones. Paga hasta el día 21 de cada mes para mantener tu línea activa.
                 </Typography>
               )}
 

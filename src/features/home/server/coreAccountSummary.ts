@@ -2,8 +2,8 @@ import "server-only";
 
 import { getServerCoreApiBaseUrl } from "@/config/serverCoreApi";
 
-import { parseNewBusinessHomeData } from "../newBusinessValidation";
-import type { NewBusinessHomeData } from "../newBusinessTypes";
+import { parseCoreCycle, parseNewBusinessHomeData } from "../newBusinessValidation";
+import type { HomeCycle, NewBusinessHomeData } from "../newBusinessTypes";
 
 export type CoreAccountSummaryErrorType =
   | "configuration"
@@ -31,6 +31,27 @@ function getSummaryEndpoint(lineaId?: string | null): string {
 
   const base = `${configuration.baseUrl}/api/impulsate-movil/resumen`;
   return lineaId ? `${base}?lineaId=${encodeURIComponent(lineaId)}` : base;
+}
+
+/**
+ * El corte de TCP (IMOV-619) sale del estado de cuenta del Core. Es complementario: si falla, el Home se muestra igual
+ * sin el corte en vez de caerse entero.
+ */
+async function getCycleFromCore(accessToken: string, signal: AbortSignal): Promise<HomeCycle | null> {
+  const configuration = getServerCoreApiBaseUrl();
+  if (!configuration.ok) return null;
+  try {
+    const response = await fetch(`${configuration.baseUrl}/api/impulsate-movil/estado-cuenta?size=1`, {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal,
+    });
+    if (!response.ok) return null;
+    const body: unknown = await response.json();
+    return typeof body === "object" && body !== null ? parseCoreCycle((body as { corte?: unknown }).corte) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getAccountSummaryFromCore(
@@ -64,5 +85,6 @@ export async function getAccountSummaryFromCore(
 
   const summary = parseNewBusinessHomeData(body);
   if (summary === null) throw new CoreAccountSummaryError("protocol");
-  return summary;
+  const cycle = await getCycleFromCore(accessToken, signal);
+  return cycle ? { ...summary, cycle } : summary;
 }

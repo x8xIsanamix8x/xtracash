@@ -116,3 +116,15 @@ test("sin periodicidad no inventa el 'cada N días'", async () => {
 test("fecha larga en español", () => {
   assert.equal(formatLongDate("2026-11-06"), "6 de noviembre de 2026");
 });
+
+test("IMOV-619: cuotas mensuales a día fijo dicen el día, no 'cada 28 días'", async () => {
+  const detail = await detailFrom((body) => {
+    body.installments = body.installments.map((item, index) => ({
+      ...item,
+      dueDate: `2027-${String(index + 1).padStart(2, "0")}-21`,
+    }));
+    return body;
+  });
+  const { header } = createConsumptionDetailViewModel(detail);
+  assert.match(header.installmentsSummary, /el día 21 de cada mes$/);
+});

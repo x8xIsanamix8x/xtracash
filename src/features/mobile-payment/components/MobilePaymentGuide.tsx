@@ -288,7 +288,7 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
               </Stack>
               <Typography sx={{ mt: 2, fontSize: 12, lineHeight: 1.5, color: "#E1DFFF", textAlign: "center" }}>
                 {isTcp
-                  ? "Paga tu cuota completa antes del día 14 y evitas las comisiones de corte."
+                  ? "Paga al menos el mínimo de tu corte hasta el día 21 y tu línea sigue activa."
                   : "Desde el día 16 se generan intereses sobre el saldo pendiente, según tu plan."}
               </Typography>
             </>

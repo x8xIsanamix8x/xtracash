@@ -545,6 +545,76 @@ function DebtOverview({
   );
 }
 
+/**
+ * El corte de TCP (IMOV-619, CA3 y CA4): fecha de corte y límite, pago mínimo y total, y los consumos del período.
+ * Solo existe para clientes de TCP.
+ */
+function CycleOverview({
+  cycle,
+}: Readonly<{
+  cycle: NonNullable<HomeDashboardViewModel["cycle"]>;
+}>) {
+  const { brand } = useBrandTheme();
+  const amountSx = { color: brand.color.navy, fontWeight: 800, overflowWrap: "anywhere" } as const;
+  const labelSx = { color: brand.color.neutral, fontSize: 12 } as const;
+
+  return (
+    <Card
+      component="section"
+      aria-labelledby="home-cycle-title"
+      sx={{
+        borderRadius: `${brand.radius.card}px`,
+        bgcolor: brand.color.white,
+        boxShadow: `0 8px 24px ${alpha(brand.color.navy, 0.08)}`,
+      }}
+    >
+      <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
+        <Stack spacing={2}>
+          <Stack spacing={0.25}>
+            <Typography component="h2" id="home-cycle-title" sx={{ color: brand.color.navy, fontWeight: 700 }}>
+              Tu corte del {cycle.cutDate}
+            </Typography>
+            <Typography sx={labelSx}>
+              {cycle.paymentDueDate ? `Paga hasta el ${cycle.paymentDueDate}, inclusive.` : "Este corte no tiene pago mínimo."}
+            </Typography>
+          </Stack>
+          <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5 }}>
+            <Stack spacing={0.25}>
+              <Typography sx={labelSx}>Pago mínimo</Typography>
+              <Typography sx={amountSx}>{cycle.minimumPayment}</Typography>
+            </Stack>
+            <Stack spacing={0.25}>
+              <Typography sx={labelSx}>Pago total</Typography>
+              <Typography sx={amountSx}>{cycle.totalPayment}</Typography>
+            </Stack>
+          </Box>
+          <Stack spacing={1}>
+            <Typography sx={{ color: brand.color.navy, fontSize: 14, fontWeight: 700 }}>Consumos del período</Typography>
+            {cycle.consumptions.length === 0 ? (
+              <Typography sx={labelSx}>No hiciste consumos en este período.</Typography>
+            ) : (
+              <Stack component="ul" spacing={0.75} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {cycle.consumptions.map((item) => (
+                  <Stack component="li" direction="row" key={item.id} spacing={1} sx={{ justifyContent: "space-between" }}>
+                    <Typography sx={{ color: brand.color.navy, fontSize: 13, minWidth: 0, overflowWrap: "anywhere" }}>
+                      {item.date} · {item.label}
+                    </Typography>
+                    <Typography sx={{ color: brand.color.navy, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{item.amount}</Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+            <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", pt: 0.5, borderTop: `1px solid ${alpha(brand.color.navy, 0.1)}` }}>
+              <Typography sx={{ color: brand.color.navy, fontSize: 13, fontWeight: 700 }}>Total del período</Typography>
+              <Typography sx={{ color: brand.color.navy, fontSize: 13, fontWeight: 800 }}>{cycle.consumptionsTotal}</Typography>
+            </Stack>
+          </Stack>
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function NewBusinessHomeDashboard({
   greeting,
   viewModel,
@@ -590,6 +660,7 @@ export function NewBusinessHomeDashboard({
         <BalanceCard balance={viewModel.balance} />
       )}
       {!isWalletExpanded && showMarketplacePromo && <MarketplacePromo />}
+      {!isWalletExpanded && viewModel.cycle && <CycleOverview cycle={viewModel.cycle} />}
       {!isWalletExpanded && viewModel.notice && !isMultiCompany && (
         <AttentionNotice
           message={viewModel.notice.message}

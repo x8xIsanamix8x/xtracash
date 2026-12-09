@@ -30,14 +30,14 @@ export const paymentGuideSteps = [
   },
 ] as const;
 
-// TCP (1dfppz4nr96): cuotas mensuales que vencen el 21, corte el 14. La comisión
-// del Pago Móvil se suma a la deuda y el beneficiario recibe el monto completo. Cuántas cuotas y
-// cuánto cuestan las comisiones lo define la empresa: la guía no los fija.
+// TCP (IMOV-619): línea tipo tarjeta. Cuotas mensuales que vencen el 21, corte el 14. La comisión
+// del Pago Móvil se suma a la deuda y el beneficiario recibe el monto completo. Cada cuota ya trae el
+// interés y las comisiones. Cuántas cuotas y cuánto cuestan lo define la empresa: la guía no los fija.
 export const tcpGuideTerms = [
   { label: "Vencimiento", value: "Día 21 de cada mes" },
   { label: "Corte", value: "Día 14 de cada mes" },
   { label: "Intereses", value: "Incluidos en cada cuota" },
-  { label: "Comisiones de corte", value: "Solo si el 14 tu cuota sigue pendiente" },
+  { label: "Comisiones", value: "Incluidas en cada cuota" },
 ] as const;
 
 export const tcpGuideSteps = [

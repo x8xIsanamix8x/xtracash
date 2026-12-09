@@ -1,6 +1,6 @@
 import { resolveBrandIdFromRawSummary } from "../../theme/brandResolution";
 import { normalizePaymentIconId } from "../mobile-payment/paymentPurpose";
-import type { NewBusinessHomeData } from "./newBusinessTypes";
+import type { HomeCycle, NewBusinessHomeData } from "./newBusinessTypes";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -35,6 +35,53 @@ function normalizeConsumptionStatus(value: unknown): NewBusinessHomeData["consum
   return null;
 }
 
+type CycleKeys = Readonly<{
+  cutDate: string; dueDate: string; minimum: string; total: string; items: string; itemsTotal: string;
+  id: string; date: string; label: string; amount: string;
+}>;
+
+const BFF_CYCLE: CycleKeys = {
+  cutDate: "cutDate", dueDate: "paymentDueDate", minimum: "minimumPayment", total: "totalPayment",
+  items: "consumptions", itemsTotal: "consumptionsTotal", id: "id", date: "date", label: "label", amount: "amount",
+};
+
+const CORE_CYCLE: CycleKeys = {
+  cutDate: "fechaCorte", dueDate: "fechaLimitePago", minimum: "pagoMinimo", total: "pagoTotal",
+  items: "consumos", itemsTotal: "totalConsumos", id: "id", date: "fecha", label: "comercio", amount: "monto",
+};
+
+/** undefined = forma inválida; null = sin corte (no es TCP). */
+function parseCycleWith(value: unknown, keys: CycleKeys): HomeCycle | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value) || !isCalendarDate(value[keys.cutDate]) || !Array.isArray(value[keys.items])) return undefined;
+  const dueDate = value[keys.dueDate];
+  if (dueDate !== null && !isCalendarDate(dueDate)) return undefined;
+  const minimumPayment = readMoney(value[keys.minimum]);
+  const totalPayment = readMoney(value[keys.total]);
+  const consumptionsTotal = readMoney(value[keys.itemsTotal]);
+  if (!minimumPayment || !totalPayment || !consumptionsTotal) return undefined;
+  const consumptions = (value[keys.items] as unknown[]).map((item) => {
+    if (!isRecord(item) || typeof item[keys.id] !== "string" || !isCalendarDate(item[keys.date])) return null;
+    const amount = readMoney(item[keys.amount]);
+    const label = typeof item[keys.label] === "string" ? (item[keys.label] as string).trim() : "";
+    return amount ? { id: item[keys.id] as string, date: item[keys.date] as string, label, amount } : null;
+  });
+  if (consumptions.some((item) => item === null)) return undefined;
+  return {
+    cutDate: value[keys.cutDate] as string,
+    paymentDueDate: dueDate as string | null,
+    minimumPayment,
+    totalPayment,
+    consumptions: consumptions as NonNullable<typeof consumptions[number]>[],
+    consumptionsTotal,
+  };
+}
+
+/** El `corte` del estado de cuenta del Core (IMOV-619). Inválido = null: el Home sigue sin el corte. */
+export function parseCoreCycle(value: unknown): HomeCycle | null {
+  return parseCycleWith(value, CORE_CYCLE) ?? null;
+}
+
 function parseOnboardingMaster(value: unknown): NewBusinessHomeData["onboardingMaster"] | null {
   if (value === undefined || value === null) return null;
   if (!isRecord(value) || typeof value.fasesCompletadas !== "number" || !Number.isInteger(value.fasesCompletadas) || value.fasesCompletadas < 0 || value.fasesCompletadas > 3) return null;
@@ -64,6 +111,8 @@ export function parseNewBusinessHomeData(value: unknown): NewBusinessHomeData | 
     return { consumptionId: item.consumptionId, icon, label: item.label.trim(), amount, installments, paidInstallments, nextPaymentDate, nextPaymentAmount: nextAmount, status };
   });
   if (consumptions.some((item) => item === null)) return null;
+  const cycle = parseCycleWith(value.cycle, BFF_CYCLE);
+  if (cycle === undefined) return null;
   const brand = resolveBrandIdFromRawSummary(value);
   return {
     fullName: value.fullName.trim(),
@@ -72,5 +121,6 @@ export function parseNewBusinessHomeData(value: unknown): NewBusinessHomeData | 
     consumptions: consumptions as NonNullable<typeof consumptions[number]>[],
     debt: { total: totalDebt },
     onboardingMaster,
+    ...(cycle ? { cycle } : {}),
   };
 }

@@ -185,7 +185,7 @@ export function createAmountBreakdown(option: PaymentOption): AmountBreakdown {
   const { capital, interest, lateFee, reconnection, commissions } = option.breakdown;
   const lines: BreakdownLine[] = [{ label: "Capital", amount: formatBolivars(capital.bs) }];
   if (commissions && isPositive(commissions.bs)) {
-    lines.push({ label: "Comisiones de corte", amount: formatBolivars(commissions.bs) });
+    lines.push({ label: "Comisiones", amount: formatBolivars(commissions.bs) });
   }
   if (isPositive(interest.bs)) lines.push({ label: "Interés generado", amount: formatBolivars(interest.bs) });
   if (isPositive(lateFee.bs)) lines.push({ label: "Mora", amount: formatBolivars(lateFee.bs) });
