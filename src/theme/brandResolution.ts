@@ -21,6 +21,25 @@ const LA_MUNDIAL_EXACT_TOKENS = new Set([
   "mundial",
 ]);
 
+const CAJA_DE_AHORRO_EXACT_TOKENS = new Set([
+  "caja-de-ahorro",
+  "caja_de_ahorro",
+  "cajadeahorro",
+  "caja de ahorro",
+  "caja-ahorro",
+  "caja_ahorro",
+  "cajaahorro",
+  "caja ahorro",
+]);
+
+const BOVEM_CAPITAL_EXACT_TOKENS = new Set([
+  "bovem-capital",
+  "bovem_capital",
+  "bovemcapital",
+  "bovem capital",
+  "bovem",
+]);
+
 function matchesLaMundial(candidate: string): boolean {
   if (!candidate) return false;
   return (
@@ -28,6 +47,25 @@ function matchesLaMundial(candidate: string): boolean {
     || candidate.includes("la mundial")
     || candidate.includes("la_mundial")
     || candidate.includes("la-mundial")
+  );
+}
+
+function matchesCajaDeAhorro(candidate: string): boolean {
+  if (!candidate) return false;
+  return (
+    CAJA_DE_AHORRO_EXACT_TOKENS.has(candidate)
+    || candidate.includes("caja de ahorro")
+    || candidate.includes("caja_de_ahorro")
+    || candidate.includes("caja-de-ahorro")
+    || candidate.includes("caja ahorro")
+  );
+}
+
+function matchesBovemCapital(candidate: string): boolean {
+  if (!candidate) return false;
+  return (
+    BOVEM_CAPITAL_EXACT_TOKENS.has(candidate)
+    || candidate.includes("bovem")
   );
 }
 
@@ -79,6 +117,12 @@ export function resolveBrandIdFromRawSummary(raw: unknown): BrandId {
   if (!isRecord(raw)) return "default";
 
   const brandCandidates = readCandidateStrings(raw);
+  if (brandCandidates.some(matchesCajaDeAhorro)) {
+    return "caja-de-ahorro";
+  }
+  if (brandCandidates.some(matchesBovemCapital)) {
+    return "bovem-capital";
+  }
   if (brandCandidates.some(matchesLaMundial)) {
     return "la-mundial";
   }
@@ -92,7 +136,23 @@ export function resolveBrandIdFromRawSummary(raw: unknown): BrandId {
 }
 
 export function parseStoredBrandId(value: unknown): BrandId {
-  return value === "la-mundial" ? "la-mundial" : "default";
+  if (
+    value === "la-mundial"
+    || value === "caja-de-ahorro"
+    || value === "bovem-capital"
+  ) {
+    return value;
+  }
+  return "default";
+}
+
+function parsePreviewToken(token: string): BrandId | null {
+  if (!token) return null;
+  if (matchesCajaDeAhorro(token)) return "caja-de-ahorro";
+  if (matchesBovemCapital(token)) return "bovem-capital";
+  if (matchesLaMundial(token)) return "la-mundial";
+  if (token === "default" || token === "impulsate") return "default";
+  return null;
 }
 
 export function resolvePreviewBrandOverride(
@@ -105,18 +165,11 @@ export function resolvePreviewBrandOverride(
   const params = new URLSearchParams(search);
   const queryBrand = normalizeToken(params.get("brand"));
   if (queryBrand === "reset" || queryBrand === "clear") return "reset";
-  if (queryBrand === "la-mundial" || queryBrand === "la_mundial" || queryBrand === "mundial") {
-    return "la-mundial";
-  }
-  if (queryBrand === "default" || queryBrand === "impulsate") {
-    return "default";
-  }
+  const fromQuery = parsePreviewToken(queryBrand);
+  if (fromQuery) return fromQuery;
 
-  const normalizedEnv = normalizeToken(envPreview);
-  if (normalizedEnv === "la-mundial" || normalizedEnv === "la_mundial" || normalizedEnv === "mundial") {
-    return "la-mundial";
-  }
-  if (normalizedEnv === "default") return "default";
+  const fromEnv = parsePreviewToken(normalizeToken(envPreview));
+  if (fromEnv) return fromEnv;
 
   return null;
 }

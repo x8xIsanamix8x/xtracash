@@ -23,23 +23,25 @@ export class CoreAccountSummaryError extends Error {
   }
 }
 
-function getSummaryEndpoint(): string {
+function getSummaryEndpoint(lineaId?: string | null): string {
   const configuration = getServerCoreApiBaseUrl();
   if (!configuration.ok) {
     throw new CoreAccountSummaryError("configuration");
   }
 
-  return `${configuration.baseUrl}/api/impulsate-movil/resumen`;
+  const base = `${configuration.baseUrl}/api/impulsate-movil/resumen`;
+  return lineaId ? `${base}?lineaId=${encodeURIComponent(lineaId)}` : base;
 }
 
 export async function getAccountSummaryFromCore(
   accessToken: string,
   signal: AbortSignal,
+  lineaId?: string | null,
 ): Promise<NewBusinessHomeData> {
   let response: Response;
 
   try {
-    response = await fetch(getSummaryEndpoint(), {
+    response = await fetch(getSummaryEndpoint(lineaId), {
       cache: "no-store",
       headers: { Authorization: `Bearer ${accessToken}` },
       signal,
