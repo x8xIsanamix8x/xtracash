@@ -75,17 +75,27 @@ export function BrandThemeProvider({ children }: Readonly<{ children: ReactNode 
     }
 
     if (process.env.NODE_ENV !== "production") {
+      const searchParams = new URLSearchParams(window.location.search);
+      if (searchParams.get("wallet") === "demo") {
+        safeWriteStorage(window.sessionStorage, PREVIEW_STORAGE_KEY, null);
+        const frame = window.requestAnimationFrame(() => {
+          setIsPreviewOverride(false);
+        });
+        return () => window.cancelAnimationFrame(frame);
+      }
+
       const sessionPreview = safeReadStorage(window.sessionStorage, PREVIEW_STORAGE_KEY);
-      if (sessionPreview === "la-mundial" || sessionPreview === "default") {
+      if (sessionPreview !== null) {
+        const parsedSession = parseStoredBrandId(sessionPreview);
         const frame = window.requestAnimationFrame(() => {
           setIsPreviewOverride(true);
-          setBrandIdState(sessionPreview);
+          setBrandIdState(parsedSession);
         });
         return () => window.cancelAnimationFrame(frame);
       }
 
       const envOverride = resolvePreviewBrandOverride("", process.env.NEXT_PUBLIC_BRAND_PREVIEW);
-      if (envOverride === "la-mundial" || envOverride === "default") {
+      if (envOverride !== null && envOverride !== "reset") {
         const frame = window.requestAnimationFrame(() => {
           setIsPreviewOverride(true);
           setBrandIdState(envOverride);

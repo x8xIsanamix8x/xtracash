@@ -78,8 +78,10 @@ export async function GET(request: NextRequest) {
     accessToken = refreshResult.tokens.accessToken;
   }
 
+  const lineaId = request.nextUrl.searchParams.get("lineaId");
+
   try {
-    const summary = await getAccountSummaryFromCore(accessToken, request.signal);
+    const summary = await getAccountSummaryFromCore(accessToken, request.signal, lineaId);
     return withRotatedSession(authJson(summary), rotatedTokens);
   } catch (error) {
     if (!(error instanceof CoreAccountSummaryError)) {
@@ -106,6 +108,7 @@ export async function GET(request: NextRequest) {
       const summary = await getAccountSummaryFromCore(
         refreshResult.tokens.accessToken,
         request.signal,
+        lineaId,
       );
       return withRotatedSession(authJson(summary), rotatedTokens);
     } catch (retryError) {
