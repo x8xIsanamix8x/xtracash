@@ -13,10 +13,12 @@ const allowedParameters = new Set([
   "from",
   "to",
   "q",
+  "lineaId",
   "page",
   "size",
 ]);
 const integerPattern = /^(0|[1-9]\d*)$/;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function readUniqueValue(
   searchParams: URLSearchParams,
@@ -52,6 +54,7 @@ export function parseCreditMovementQuery(
   const from = readUniqueValue(searchParams, "from");
   const to = readUniqueValue(searchParams, "to");
   const q = readUniqueValue(searchParams, "q");
+  const lineaId = readUniqueValue(searchParams, "lineaId");
   const pageValue = readUniqueValue(searchParams, "page");
   const sizeValue = readUniqueValue(searchParams, "size");
   if (
@@ -60,6 +63,7 @@ export function parseCreditMovementQuery(
     || from === "invalid"
     || to === "invalid"
     || q === "invalid"
+    || lineaId === "invalid"
     || pageValue === "invalid"
     || sizeValue === "invalid"
     || (type !== null && !isCreditMovementType(type))
@@ -67,6 +71,7 @@ export function parseCreditMovementQuery(
     || (from !== null && !isCalendarDate(from))
     || (to !== null && !isCalendarDate(to))
     || (from !== null && to !== null && from > to)
+    || (lineaId !== null && !uuidPattern.test(lineaId))
   ) {
     return null;
   }
@@ -81,6 +86,7 @@ export function parseCreditMovementQuery(
     ...(from === null ? {} : { from }),
     ...(to === null ? {} : { to }),
     ...(q === null ? {} : { q }),
+    ...(lineaId === null ? {} : { lineaId }),
     page,
     size,
   };

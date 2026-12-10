@@ -31,6 +31,7 @@ function createQueryString(query: CreditMovementQuery): string {
   if (query.from) searchParams.set("from", query.from);
   if (query.to) searchParams.set("to", query.to);
   if (query.q) searchParams.set("q", query.q);
+  if (query.lineaId) searchParams.set("lineaId", query.lineaId);
   return searchParams.toString();
 }
 

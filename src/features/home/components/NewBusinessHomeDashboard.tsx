@@ -358,10 +358,12 @@ function ConsumptionsSection({
   items,
   companyName,
   isLoading,
+  lineaId,
 }: Readonly<{
   items: HomeDashboardViewModel["consumptions"];
   companyName?: string | null;
   isLoading?: boolean;
+  lineaId?: string | null;
 }>) {
   const { brand } = useBrandTheme();
 
@@ -392,7 +394,7 @@ function ConsumptionsSection({
         {items.length > 0 && !isLoading && (
           <Button
             component={Link}
-            href="/movements"
+            href={lineaId ? `/movements?lineaId=${encodeURIComponent(lineaId)}` : "/movements"}
             size="small"
             sx={{
               minWidth: 44,
@@ -611,6 +613,7 @@ export function NewBusinessHomeDashboard({
           companyName={activeLine?.empresa.nombre}
           isLoading={isSwitchingLine}
           items={viewModel.consumptions}
+          lineaId={activeLineId}
         />
       )}
       {!isWalletExpanded && viewModel.debt && !isMultiCompany && (
