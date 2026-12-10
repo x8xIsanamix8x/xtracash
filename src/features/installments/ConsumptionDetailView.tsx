@@ -8,6 +8,7 @@ import { alpha } from "@mui/material/styles";
 import type { ReactNode } from "react";
 
 import { MARKETPLACE_BOTTOM_NAVIGATION_HEIGHT } from "@/components/AppBottomNavigation";
+import { readActiveLineIsTcp } from "@/features/home/activeLineStorage";
 import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { ConsumptionSummary } from "./components/ConsumptionSummary";
@@ -66,7 +67,7 @@ function usePaymentSection(
 
   const allowPartialAmount = variant === "standard"
     && paymentData.status === "ready"
-    && supportsPartialAmountOption(brandId, paymentData.data.quote);
+    && supportsPartialAmountOption(brandId, paymentData.data.quote, readActiveLineIsTcp());
   const choices = paymentData.status === "ready"
     ? createPaymentChoices(paymentData.data.quote, { allowPartialAmount })
     : null;

@@ -38,15 +38,15 @@ function describeOption(option: PaymentOption): string {
   return `${range} · hasta el ${formatShortDate(option.lastDueDate)}`;
 }
 
-/** Habilita abono libre (`MONTO`) para La Mundial / consumos TCP con comisiones activas. */
+/** Habilita abono libre (`MONTO`) para cualquier empresa TCP o consumos con comisiones TCP activas. */
 export function supportsPartialAmountOption(
   brandId: BrandId,
   quote: Pick<PaymentQuote, "nextInstallment" | "allPending">,
+  isTcp = false,
 ): boolean {
   return (
-    brandId === "la-mundial"
-    || brandId === "bovem-capital"
-    || brandId === "caja-de-ahorro"
+    isTcp
+    || brandId === "la-mundial"
     || Number(quote.allPending?.breakdown.commissions?.bs ?? 0) > 0
     || Number(quote.nextInstallment?.breakdown.commissions?.bs ?? 0) > 0
   );

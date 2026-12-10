@@ -127,9 +127,14 @@ export function resolveBrandIdFromRawSummary(raw: unknown): BrandId {
     return "la-mundial";
   }
 
-  const serviceCandidates = readServiceTypeCandidates(raw);
-  if (serviceCandidates.some((candidate) => candidate === "tcp")) {
-    return "la-mundial";
+  // Solo si el payload no trae identidad de empresa (respuestas legacy de /resumen),
+  // inferimos La Mundial por tipoServicio TCP. Una empresa TCP nueva con nombre propio
+  // sin tema personalizado usa el tema base ("default") y nunca hereda el logo de La Mundial.
+  if (brandCandidates.length === 0) {
+    const serviceCandidates = readServiceTypeCandidates(raw);
+    if (serviceCandidates.some((candidate) => candidate === "tcp")) {
+      return "la-mundial";
+    }
   }
 
   return "default";

@@ -65,8 +65,9 @@ export function parseNewBusinessHomeData(value: unknown): NewBusinessHomeData | 
   });
   if (consumptions.some((item) => item === null)) return null;
   const brand = resolveBrandIdFromRawSummary(value);
-  const serviceType = typeof value.serviceType === "string" && value.serviceType.trim()
-    ? value.serviceType.trim().toUpperCase()
+  const rawServiceType = value.tipoServicio ?? value.serviceType;
+  const serviceType = typeof rawServiceType === "string" && rawServiceType.trim()
+    ? rawServiceType.trim().toUpperCase()
     : undefined;
   return {
     fullName: value.fullName.trim(),
