@@ -1,3 +1,5 @@
+import { writeActiveLineId } from "@/features/home/activeLineStorage";
+
 export class SessionServiceError extends Error {
   constructor() {
     super("session-service-error");
@@ -20,4 +22,5 @@ export async function signOut(signal: AbortSignal): Promise<void> {
   }
 
   if (!response.ok) throw new SessionServiceError();
+  writeActiveLineId(null);
 }

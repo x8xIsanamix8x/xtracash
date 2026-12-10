@@ -92,6 +92,7 @@ import type {
   TransferResult,
   TransferResultStatus,
 } from "./types";
+import { isValidLineId, readActiveLineId, writeActiveLineId } from "@/features/home/activeLineStorage";
 import { validateDetails } from "./validation";
 
 type PaymentContextStatus = "loading" | "ready" | "preview" | "error" | "select-line";
@@ -284,15 +285,22 @@ export function MobilePaymentView() {
     void (async () => {
       try {
         let requestedLineId = new URLSearchParams(window.location.search).get("lineaId");
-        if (!requestedLineId) {
+        if (isValidLineId(requestedLineId)) {
+          writeActiveLineId(requestedLineId);
+        } else if (!requestedLineId) {
           const lines = await getWalletLines(controller.signal);
           if (controller.signal.aborted) return;
-          if (lines.length > 1) {
+          const storedLineId = readActiveLineId();
+          const matchedStored = storedLineId ? lines.find((line) => line.lineaId === storedLineId) : null;
+          if (matchedStored) {
+            requestedLineId = matchedStored.lineaId;
+          } else if (lines.length > 1) {
             setSelectableLines(lines);
             setContextStatus("select-line");
             return;
+          } else {
+            requestedLineId = lines[0]?.lineaId ?? null;
           }
-          requestedLineId = lines[0]?.lineaId ?? null;
         }
         const paymentContext = await getMobilePaymentContext(controller.signal, requestedLineId);
         if (controller.signal.aborted) return;
