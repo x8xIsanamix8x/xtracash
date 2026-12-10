@@ -117,11 +117,12 @@ export function createNewBusinessHomeViewModel(
         icon: consumption.icon,
         label: consumption.label,
         amount: formatBolivars(consumption.amount.bs),
-        installmentProgress:
-          consumption.paidInstallments === 1
+        installmentProgress: isTcpBrand
+          ? "Consumo en tarjeta · Corte el 14"
+          : consumption.paidInstallments === 1
             ? `1 cuota pagada de ${consumption.installments}`
             : `${consumption.paidInstallments} cuotas pagadas de ${consumption.installments}`,
-        progress,
+        progress: isTcpBrand ? null : progress,
         nextPaymentDate: consumption.nextPaymentDate
           ? formatShortDate(consumption.nextPaymentDate)
           : null,

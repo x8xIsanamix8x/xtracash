@@ -2,6 +2,7 @@ import { CalendarMonthRounded } from "@mui/icons-material";
 import { Box, Stack, Typography } from "@mui/material";
 
 import { brandThemes } from "@/theme/brands";
+import { formatShortDate } from "../newBusinessViewModel";
 import type { WalletCompanyLine } from "../walletLines";
 
 const formatAmount = (value: number) => new Intl.NumberFormat("es-VE", {
@@ -15,11 +16,17 @@ export function WalletDebtSummary({ line }: Readonly<{ line: WalletCompanyLine }
   const isTcp = line.empresa.tipoServicio === "TCP";
   const overdue = line.estadoPago === "BLOQUEADA" || line.estado === "BLOQUEADA";
   const tcpBeforeCutoff = isTcp && !overdue && line.pagoMinimo.bs <= 0;
+  const dueDateLabel = line.fechaLimite ? formatShortDate(line.fechaLimite) : null;
+  const rightColumnLabel = isTcp ? "Pago mínimo (Bs.)" : "Próximo pago (Bs.)";
   const paymentStatus = overdue
     ? "Inmediato · Vencido"
     : tcpBeforeCutoff
       ? "Corte el día 14"
-      : "Pago próximo";
+      : !isTcp && dueDateLabel
+        ? `Cuota · ${dueDateLabel}`
+        : !isTcp
+          ? "Próxima cuota"
+          : "Pago próximo";
 
   return (
     <Box
@@ -49,7 +56,7 @@ export function WalletDebtSummary({ line }: Readonly<{ line: WalletCompanyLine }
       </Stack>
       <Stack spacing={0.5} sx={{ minWidth: 0, borderLeft: "2px dashed #A5A5AD", pl: { xs: 1.5, sm: 2.5 } }}>
         <Typography sx={{ color: "#72727D", fontSize: "0.875rem", lineHeight: 1.3, fontFamily: "inherit" }}>
-          Pago mínimo (Bs.)
+          {rightColumnLabel}
         </Typography>
         {tcpBeforeCutoff ? (
           <>

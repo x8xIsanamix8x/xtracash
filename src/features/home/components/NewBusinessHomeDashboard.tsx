@@ -392,11 +392,15 @@ function ConsumptionsSection({
   companyName,
   isLoading,
   lineaId,
+  isTcp = false,
+  hideTcpUpcomingAmount = false,
 }: Readonly<{
   items: HomeDashboardViewModel["consumptions"];
   companyName?: string | null;
   isLoading?: boolean;
   lineaId?: string | null;
+  isTcp?: boolean;
+  hideTcpUpcomingAmount?: boolean;
 }>) {
   const { brand } = useBrandTheme();
   const headerFontSize = companyName ? "1.03125rem" : "1.25rem";
@@ -490,9 +494,17 @@ function ConsumptionsSection({
         </Card>
       ) : (
         <Stack spacing={1.5}>
-          {items.map((item) => (
-            <ConsumptionCard href={`/installments/${item.id}`} item={item} key={item.id} />
-          ))}
+          {items.map((item) => {
+            const displayItem = isTcp
+              ? {
+                ...item,
+                progress: null,
+                installmentProgress: "Consumo en tarjeta · Corte el 14",
+                ...(hideTcpUpcomingAmount ? { nextPaymentAmount: null, nextPaymentDate: null } : {}),
+              }
+              : item;
+            return <ConsumptionCard href={`/installments/${item.id}`} item={displayItem} key={item.id} />;
+          })}
         </Stack>
       )}
     </Box>
@@ -649,7 +661,9 @@ export function NewBusinessHomeDashboard({
       {!isWalletExpanded && (
         <ConsumptionsSection
           companyName={activeLine?.empresa.nombre}
+          hideTcpUpcomingAmount={activeLine?.empresa.tipoServicio === "TCP" && activeLine.pagoMinimo.bs <= 0}
           isLoading={isSwitchingLine}
+          isTcp={activeLine?.empresa.tipoServicio === "TCP"}
           items={viewModel.consumptions}
           lineaId={activeLineId}
         />

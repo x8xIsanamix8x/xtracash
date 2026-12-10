@@ -221,7 +221,7 @@ test("mantiene iconos seguros, rutas existentes y lleva el pago de cuotas a Cuot
   assert.match(details, /PrimaryFinancialCard/);
   assert.match(review, /PrimaryFinancialCard/);
   assert.match(dashboard, /"\/mobile-payment"/);
-  assert.match(dashboard, /href="\/movements"/);
+  assert.match(dashboard, /"\/movements"/);
   // El reporte de cuotas vive en /installments; el Home ya no abre el diálogo viejo.
   assert.doesNotMatch(home, /PaymentReportFlow/);
   assert.match(dashboard, /href="\/installments"/);

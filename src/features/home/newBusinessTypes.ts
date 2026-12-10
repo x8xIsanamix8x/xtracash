@@ -77,7 +77,7 @@ export type HomeDashboardViewModel = Readonly<{
     label: string;
     amount: string;
     installmentProgress: string;
-    progress: number;
+    progress: number | null;
     nextPaymentDate: string | null;
     nextPaymentAmount: string | null;
     statusLabel: string;
