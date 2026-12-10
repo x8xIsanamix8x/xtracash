@@ -137,21 +137,6 @@ export function createNewBusinessHomeViewModel(
     debt: hasDebt
       ? { total: formatBolivars(data.debt.total.bs), nextPaymentDate: null, nextPaymentAmount: null }
       : null,
-    cycle: data.cycle
-      ? {
-        cutDate: formatShortDate(data.cycle.cutDate),
-        paymentDueDate: data.cycle.paymentDueDate ? formatShortDate(data.cycle.paymentDueDate) : null,
-        minimumPayment: formatBolivars(data.cycle.minimumPayment.bs),
-        totalPayment: formatBolivars(data.cycle.totalPayment.bs),
-        consumptions: data.cycle.consumptions.map((item) => ({
-          id: item.id,
-          date: formatShortDate(item.date),
-          label: item.label || "Consumo",
-          amount: formatBolivars(item.amount.bs),
-        })),
-        consumptionsTotal: formatBolivars(data.cycle.consumptionsTotal.bs),
-      }
-      : null,
     showReportInstallmentAction: needsInstallmentAction || hasDebt,
   };
 }
