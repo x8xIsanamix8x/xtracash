@@ -55,9 +55,9 @@ function ListSkeleton() {
   );
 }
 
-export function InstallmentsListView({ variant = "standard" }: Readonly<{ variant?: "standard" | "marketplace" }>) {
+export function InstallmentsListView({ variant = "standard", lineaId = null }: Readonly<{ variant?: "standard" | "marketplace"; lineaId?: string | null }>) {
   const { brand } = useBrandTheme();
-  const overview = useInstallmentsOverview();
+  const overview = useInstallmentsOverview(lineaId);
   const pillSx = getPillButtonSx(brand.color.installmentsPrimary);
 
   const content = (() => {

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Box, Button, Container, Skeleton, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Container, Skeleton, Stack, ThemeProvider, Typography, useTheme } from "@mui/material";
 
 import {
   APP_BOTTOM_NAVIGATION_HEIGHT,
@@ -19,6 +19,7 @@ import { getProfilePersonalInfo, ProfileServiceError } from "@/features/profile/
 import { PushNotificationsGuide } from "@/features/notifications/push/PushNotificationsGuide";
 import { PwaInstallGuide } from "@/features/pwa/PwaInstallGuide";
 import { useBrandTheme } from "@/theme/BrandThemeProvider";
+import { brandThemes } from "@/theme/brands";
 
 import { NewBusinessHomeDashboard } from "./components/NewBusinessHomeDashboard";
 import { newBusinessHomeMocks } from "./data/newBusinessHomeMocks";
@@ -37,6 +38,7 @@ import type { OnboardingMasterProgress } from "./types";
 export function HomeView() {
   const router = useRouter();
   const { brand, setBrandId } = useBrandTheme();
+  const appTheme = useTheme();
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [showMarketplacePromo, setShowMarketplacePromo] = useState(false);
   const [homeViewModel, setHomeViewModel] = useState<HomeDashboardViewModel | null>(null);
@@ -260,12 +262,24 @@ export function HomeView() {
   }, []);
 
   const canShowGuides = isSummaryLoaded && homeViewModel !== null && masterOnboardingProgress === null;
+  // Las tarjetas conservan la paleta de cada empresa, pero el Home multiempresa
+  // usa una sola tipografía para que el texto no cambie de tamaño al alternarlas.
+  const walletHomeTheme = useMemo(() => ({
+    ...appTheme,
+    typography: {
+      ...appTheme.typography,
+      fontFamily: brandThemes.default.fontFamily,
+    },
+  }), [appTheme]);
+  const isMultiCompanyWallet = walletLines.length > 1;
 
   return (
+    <ThemeProvider theme={isMultiCompanyWallet ? walletHomeTheme : appTheme}>
     <Box
       component="main"
       sx={{
         minHeight: "100dvh",
+        fontFamily: isMultiCompanyWallet ? brandThemes.default.fontFamily : brand.fontFamily,
         bgcolor: brand.color.surfaceTint,
         pt: "calc(16px + env(safe-area-inset-top))",
         pb: `calc(${APP_BOTTOM_NAVIGATION_HEIGHT + 40}px + env(safe-area-inset-bottom))`,
@@ -327,5 +341,6 @@ export function HomeView() {
         />
       )}
     </Box>
+    </ThemeProvider>
   );
 }
