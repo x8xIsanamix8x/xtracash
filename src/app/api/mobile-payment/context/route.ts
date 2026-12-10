@@ -6,6 +6,6 @@ import { runAuthenticatedMobilePaymentOperation } from "@/features/mobile-paymen
 export async function GET(request: NextRequest) {
   return runAuthenticatedMobilePaymentOperation(
     request,
-    (accessToken, signal) => getMobilePaymentContextFromCore(accessToken, signal),
+    (accessToken, signal) => getMobilePaymentContextFromCore(accessToken, signal, request.nextUrl.searchParams.get("lineaId")),
   );
 }

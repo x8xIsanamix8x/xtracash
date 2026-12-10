@@ -1,7 +1,11 @@
+"use client";
+
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  KeyboardArrowDownRounded,
+  KeyboardArrowUpRounded,
   LockRounded,
   NotificationsNoneRounded,
   VisibilityOffRounded,
@@ -20,12 +24,15 @@ import {
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { PrimaryFinancialCard } from "@/components/PrimaryFinancialCard";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import emptyConsumptionsImage from "../../../../public/home/empty-consumptions.png";
 import type { HomeDashboardViewModel } from "../newBusinessTypes";
-import { homeVisualTokens } from "../homeVisualTokens";
 import { ConsumptionCard } from "./ConsumptionCard";
 import { MarketplacePromo } from "./MarketplacePromo";
+import { formatWalletBs, MultiCompanyWalletStack } from "./MultiCompanyWalletStack";
+import type { WalletCompanyLine } from "../walletLines";
 
 type NewBusinessHomeDashboardProps = Readonly<{
   greeting: string;
@@ -33,6 +40,10 @@ type NewBusinessHomeDashboardProps = Readonly<{
   onNotifications: () => void;
   unreadNotifications: number;
   showMarketplacePromo: boolean;
+  walletLines?: readonly WalletCompanyLine[];
+  activeLineId?: string | null;
+  onSelectLine?: (lineaId: string) => void;
+  isSwitchingLine?: boolean;
 }>;
 
 function HomeHeader({
@@ -40,94 +51,187 @@ function HomeHeader({
   firstName,
   onNotifications,
   unreadNotifications,
+  walletLines,
+  isWalletExpanded,
+  onToggleWalletExpanded,
 }: Readonly<{
   greeting: string;
   firstName: string;
   onNotifications: () => void;
   unreadNotifications: number;
+  walletLines?: readonly WalletCompanyLine[];
+  isWalletExpanded?: boolean;
+  onToggleWalletExpanded?: () => void;
 }>) {
+  const { brand } = useBrandTheme();
+  const walletCount = walletLines?.length ?? 0;
+  const isMultiCompany = walletCount > 1;
+  const upcomingCount = walletLines?.filter(
+    (line) => line.estadoPago === "PENDIENTE_PAGO",
+  ).length ?? 0;
+  const blockedCount = walletLines?.filter(
+    (line) => line.estado === "BLOQUEADA" || line.estadoPago === "BLOQUEADA",
+  ).length ?? 0;
+  const combinedAvailableBs = walletLines?.reduce(
+    (sum, line) => sum + (line.estado === "SUSPENDIDA" ? 0 : line.disponible.bs),
+    0,
+  ) ?? 0;
+
+  const compactSubtitle = blockedCount > 0
+    ? `${walletCount} empresas activas · ${blockedCount} en mora`
+    : upcomingCount > 0
+      ? `${walletCount} empresas activas · ${upcomingCount} ${upcomingCount === 1 ? "cuota próxima" : "cuotas próximas"}`
+      : `${walletCount} empresas activas · Todas al día`;
+
   return (
     <Stack component="header" spacing={1.5}>
-      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-        <Box
-          sx={{
-            width: 42,
-            height: 42,
-            flexShrink: 0,
-            display: "grid",
-            placeItems: "center",
-            borderRadius: "50%",
-            bgcolor: homeVisualTokens.color.logoSurface,
-          }}
-        >
-          <Image
-            alt=""
-            aria-hidden="true"
-            height={32}
-            priority
-            src="/entry/isotipo-impulsa.png"
-            width={26}
-            style={{ objectFit: "contain" }}
-          />
-        </Box>
-        <IconButton
-          aria-label={unreadNotifications > 0
-            ? `Ver notificaciones, ${unreadNotifications} sin leer`
-            : "Ver notificaciones"}
-          onClick={onNotifications}
-          sx={{
-            flexShrink: 0,
-            color: homeVisualTokens.color.neutral,
-            "&:hover": { bgcolor: homeVisualTokens.color.neutralSurface },
-            "&:active": { bgcolor: homeVisualTokens.color.neutralSurface },
-          }}
-        >
-          <Badge
-            badgeContent={unreadNotifications > 99 ? "99+" : unreadNotifications}
-            color="error"
-            invisible={unreadNotifications === 0}
-            overlap="circular"
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between" }}>
+        {!isMultiCompany ? (
+          <Box
+            sx={{
+              width: 42,
+              height: 42,
+              flexShrink: 0,
+              display: "grid",
+              placeItems: "center",
+              borderRadius: "50%",
+              bgcolor: brand.color.logoSurface,
+            }}
           >
-            <NotificationsNoneRounded />
-          </Badge>
-        </IconButton>
-      </Stack>
-      <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-        <Typography
-          component="h1"
-          sx={{
-            color: homeVisualTokens.color.navy,
-            fontSize: { xs: "1.125rem", sm: "1.375rem" },
-            fontWeight: 700,
-            lineHeight: 1.2,
-            overflowWrap: "anywhere",
-          }}
-        >
-          {greeting}, {" "}
-          <Box component="span" sx={{ color: homeVisualTokens.color.orange }}>
-            {firstName}
+            <BrandLogo priority />
           </Box>
-        </Typography>
+        ) : (
+          <Stack spacing="2px" sx={{ minWidth: 0 }}>
+            <Typography
+              component="h1"
+              sx={{
+                color: brand.color.navy,
+                fontSize: "1.0625rem",
+                fontWeight: 700,
+                lineHeight: 1.2,
+                letterSpacing: "-0.025em",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {isWalletExpanded
+                ? `Mi Billetera (${walletCount} empresas)`
+                : `${greeting}, ${firstName}`}
+            </Typography>
+            <Typography
+              sx={{
+                color: brand.color.primary,
+                fontSize: "0.71875rem",
+                fontWeight: 600,
+                letterSpacing: "-0.015em",
+              }}
+            >
+              {isWalletExpanded
+                ? `Cupo combinado: ${formatWalletBs(combinedAvailableBs)}`
+                : compactSubtitle}
+            </Typography>
+          </Stack>
+        )}
+
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", flexShrink: 0 }}>
+          {isMultiCompany && onToggleWalletExpanded && (
+            <Button
+              type="button"
+              size="small"
+              onClick={onToggleWalletExpanded}
+              endIcon={isWalletExpanded
+                ? <KeyboardArrowUpRounded sx={{ fontSize: 16, ml: -0.5 }} />
+                : <KeyboardArrowDownRounded sx={{ fontSize: 16, ml: -0.5 }} />}
+              sx={{
+                borderRadius: "999px",
+                px: 1.25,
+                py: 0.45,
+                minHeight: 32,
+                textTransform: "none",
+                bgcolor: "#FFFFFF",
+                color: brand.color.navy,
+                border: `1px solid ${alpha(brand.color.navy, 0.14)}`,
+                fontSize: "0.75rem",
+                fontWeight: 700,
+                letterSpacing: "-0.01em",
+                boxShadow: "0 1px 3px rgba(14, 21, 64, 0.06)",
+                "&:hover": {
+                  bgcolor: brand.color.neutralSurface,
+                },
+              }}
+            >
+              {isWalletExpanded ? "Colapsar" : `Ver todas (${walletCount})`}
+            </Button>
+          )}
+          {!isWalletExpanded && (
+            <IconButton
+              aria-label={unreadNotifications > 0
+                ? `Ver notificaciones, ${unreadNotifications} sin leer`
+                : "Ver notificaciones"}
+              onClick={onNotifications}
+              sx={{
+                width: 38,
+                height: 38,
+                flexShrink: 0,
+                bgcolor: isMultiCompany ? "#FFFFFF" : "transparent",
+                border: isMultiCompany ? `1px solid ${alpha(brand.color.navy, 0.1)}` : "none",
+                color: brand.color.neutral,
+                "&:hover": { bgcolor: brand.color.neutralSurface },
+                "&:active": { bgcolor: brand.color.neutralSurface },
+              }}
+            >
+              <Badge
+                badgeContent={unreadNotifications > 99 ? "99+" : unreadNotifications}
+                color="error"
+                invisible={unreadNotifications === 0}
+                overlap="circular"
+              >
+                <NotificationsNoneRounded sx={{ fontSize: 20 }} />
+              </Badge>
+            </IconButton>
+          )}
+        </Stack>
       </Stack>
+      {!isMultiCompany && (
+        <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+          <Typography
+            component="h1"
+            sx={{
+              color: brand.color.navy,
+              fontSize: { xs: "1.125rem", sm: "1.375rem" },
+              fontWeight: 700,
+              lineHeight: 1.2,
+              overflowWrap: "anywhere",
+            }}
+          >
+            {greeting}, {" "}
+            <Box component="span" sx={{ color: brand.color.greetingHighlight }}>
+              {firstName}
+            </Box>
+          </Typography>
+        </Stack>
+      )}
     </Stack>
   );
 }
 
 function BalanceCard({
   balance,
+  lineaId,
 }: Readonly<{
   balance: HomeDashboardViewModel["balance"];
+  lineaId?: string | null;
 }>) {
+  const { brand } = useBrandTheme();
   const [isAvailableVisible, setIsAvailableVisible] = useState(false);
   const isReportAction = balance.primaryAction === "reportInstallment";
   const actionStyles = {
     minHeight: 48,
-    bgcolor: homeVisualTokens.color.orange,
-    color: homeVisualTokens.color.white,
+    bgcolor: brand.color.ctaBg,
+    color: brand.color.white,
     fontSize: "1rem",
     fontWeight: 800,
-    "&:hover": { bgcolor: homeVisualTokens.color.orange },
-    "&:active": { bgcolor: homeVisualTokens.color.orange },
+    "&:hover": { bgcolor: brand.color.ctaHoverBg },
+    "&:active": { bgcolor: brand.color.ctaHoverBg },
   } as const;
 
   return (
@@ -141,7 +245,7 @@ function BalanceCard({
             <Typography
               component="div"
               id="home-balance-title"
-              sx={{ color: homeVisualTokens.color.white, fontWeight: 700 }}
+              sx={{ color: brand.color.white, fontWeight: 700 }}
             >
               <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
                 {balance.isRestricted && <LockRounded aria-hidden="true" sx={{ fontSize: 20 }} />}
@@ -158,10 +262,10 @@ function BalanceCard({
                 width: 44,
                 height: 44,
                 flexShrink: 0,
-                color: homeVisualTokens.color.white,
-                "&:hover": { bgcolor: alpha(homeVisualTokens.color.white, 0.12) },
+                color: brand.color.white,
+                "&:hover": { bgcolor: alpha(brand.color.white, 0.12) },
                 "&:focus-visible": {
-                  outline: `2px solid ${homeVisualTokens.color.white}`,
+                  outline: `2px solid ${brand.color.white}`,
                   outlineOffset: 2,
                 },
               }}
@@ -176,7 +280,7 @@ function BalanceCard({
             aria-live="polite"
             aria-atomic="true"
             sx={{
-              color: homeVisualTokens.color.white,
+              color: brand.color.white,
               fontSize: "clamp(1.875rem, 9vw, 2.75rem)",
               fontWeight: 800,
               letterSpacing: "-0.035em",
@@ -189,7 +293,7 @@ function BalanceCard({
           <Typography
             id="home-credit-limit"
             sx={{
-              color: homeVisualTokens.color.white,
+              color: brand.color.white,
               fontSize: { xs: "0.875rem", sm: "1rem" },
             }}
           >
@@ -200,7 +304,7 @@ function BalanceCard({
         <Button
           component={Link}
           fullWidth
-          href={isReportAction ? "/installments" : "/mobile-payment"}
+          href={isReportAction ? "/installments" : lineaId ? `/mobile-payment?lineaId=${encodeURIComponent(lineaId)}` : "/mobile-payment"}
           sx={actionStyles}
           variant="contained"
         >
@@ -212,6 +316,8 @@ function BalanceCard({
 }
 
 function AttentionNotice({ message, tone, suspended }: Readonly<{ message: string; tone: "attention" | "danger"; suspended: boolean }>) {
+  const { brand } = useBrandTheme();
+
   return (
     <Card
       component="section"
@@ -219,9 +325,9 @@ function AttentionNotice({ message, tone, suspended }: Readonly<{ message: strin
       variant="outlined"
       sx={{
         borderWidth: 2,
-        borderColor: tone === "danger" ? homeVisualTokens.color.danger : homeVisualTokens.color.orange,
-        borderRadius: `${homeVisualTokens.radius.inset}px`,
-        bgcolor: homeVisualTokens.color.white,
+        borderColor: tone === "danger" ? brand.color.danger : brand.color.orange,
+        borderRadius: `${brand.radius.inset}px`,
+        bgcolor: brand.color.white,
         boxShadow: "none",
       }}
     >
@@ -230,15 +336,15 @@ function AttentionNotice({ message, tone, suspended }: Readonly<{ message: strin
           {suspended ? (
             <LockRounded
               aria-hidden="true"
-              sx={{ flexShrink: 0, color: homeVisualTokens.color.danger }}
+              sx={{ flexShrink: 0, color: brand.color.danger }}
             />
           ) : (
             <WarningAmberRounded
-            aria-hidden="true"
-            sx={{ flexShrink: 0, color: homeVisualTokens.color.orange }}
+              aria-hidden="true"
+              sx={{ flexShrink: 0, color: brand.color.orange }}
             />
           )}
-          <Typography sx={{ color: homeVisualTokens.color.navy, fontWeight: 700 }}>
+          <Typography sx={{ color: brand.color.navy, fontWeight: 700 }}>
             {message}
           </Typography>
         </Stack>
@@ -249,7 +355,15 @@ function AttentionNotice({ message, tone, suspended }: Readonly<{ message: strin
 
 function ConsumptionsSection({
   items,
-}: Readonly<{ items: HomeDashboardViewModel["consumptions"] }>) {
+  companyName,
+  isLoading,
+}: Readonly<{
+  items: HomeDashboardViewModel["consumptions"];
+  companyName?: string | null;
+  isLoading?: boolean;
+}>) {
+  const { brand } = useBrandTheme();
+
   return (
     <Box component="section" aria-labelledby="home-consumptions-title">
       <Stack
@@ -261,32 +375,48 @@ function ConsumptionsSection({
           component="h2"
           id="home-consumptions-title"
           sx={{
-            color: homeVisualTokens.color.navy,
-            fontSize: "1.25rem",
-            fontWeight: 800,
+            color: brand.color.navy,
+            fontSize: companyName ? "1.03125rem" : "1.25rem",
+            fontWeight: 700,
+            letterSpacing: "-0.02em",
           }}
         >
-          Mis consumos
+          {companyName ? `Mis consumos · ${companyName}` : "Mis consumos"}
         </Typography>
-        {items.length > 0 && (
+        {items.length > 0 && !isLoading && (
           <Button
             component={Link}
             href="/movements"
             size="small"
-            sx={{ minWidth: 44 }}
+            sx={{
+              minWidth: 44,
+              fontSize: "0.8125rem",
+              fontWeight: 600,
+              textTransform: "none",
+              color: brand.color.primary,
+            }}
           >
             Ver todos
           </Button>
         )}
       </Stack>
-      {items.length === 0 ? (
+      {isLoading ? (
+        <Box
+          sx={{
+            height: 112,
+            borderRadius: `${brand.radius.card}px`,
+            bgcolor: brand.color.neutralSurface,
+            opacity: 0.7,
+          }}
+        />
+      ) : items.length === 0 ? (
         <Card
           role="status"
           variant="outlined"
           sx={{
-            borderColor: homeVisualTokens.color.lavender,
-            borderRadius: `${homeVisualTokens.radius.card}px`,
-            bgcolor: homeVisualTokens.color.white,
+            borderColor: brand.color.lavender,
+            borderRadius: `${brand.radius.card}px`,
+            bgcolor: brand.color.white,
             boxShadow: "none",
           }}
         >
@@ -303,10 +433,10 @@ function ConsumptionsSection({
                   objectFit: "contain",
                 }}
               />
-              <Typography sx={{ color: homeVisualTokens.color.navy, fontWeight: 700 }}>
+              <Typography sx={{ color: brand.color.navy, fontWeight: 700 }}>
                 Aún no tienes movimientos ni cuotas ejecutadas.
               </Typography>
-              <Typography sx={{ color: homeVisualTokens.color.neutral }}>
+              <Typography sx={{ color: brand.color.neutral }}>
                 Cuando uses tu disponible, podrás consultar aquí tus consumos, cuotas y próximos pagos.
               </Typography>
             </Stack>
@@ -328,14 +458,16 @@ function DebtOverview({
 }: Readonly<{
   debt: NonNullable<HomeDashboardViewModel["debt"]>;
 }>) {
+  const { brand } = useBrandTheme();
+
   return (
     <Card
       component="section"
       aria-labelledby="home-debt-title"
       sx={{
-        borderRadius: `${homeVisualTokens.radius.card}px`,
-        bgcolor: homeVisualTokens.color.white,
-        boxShadow: `0 8px 24px ${alpha(homeVisualTokens.color.navy, 0.08)}`,
+        borderRadius: `${brand.radius.card}px`,
+        bgcolor: brand.color.white,
+        boxShadow: `0 8px 24px ${alpha(brand.color.navy, 0.08)}`,
       }}
     >
       <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
@@ -344,13 +476,13 @@ function DebtOverview({
             <Typography
               component="h2"
               id="home-debt-title"
-              sx={{ color: homeVisualTokens.color.navy, fontWeight: 700 }}
+              sx={{ color: brand.color.navy, fontWeight: 700 }}
             >
               Deuda total acumulada
             </Typography>
             <Typography
               sx={{
-                color: homeVisualTokens.color.navy,
+                color: brand.color.navy,
                 fontSize: "clamp(1.625rem, 8vw, 2.25rem)",
                 fontWeight: 800,
                 overflowWrap: "anywhere",
@@ -421,26 +553,60 @@ export function NewBusinessHomeDashboard({
   onNotifications,
   unreadNotifications,
   showMarketplacePromo,
+  walletLines = [],
+  activeLineId = null,
+  onSelectLine,
+  isSwitchingLine = false,
 }: NewBusinessHomeDashboardProps) {
+  const [isWalletExpanded, setIsWalletExpanded] = useState(false);
+  const isMultiCompany = walletLines.length > 1 && activeLineId !== null && Boolean(onSelectLine);
+  const activeLine = isMultiCompany
+    ? walletLines.find((line) => line.lineaId === activeLineId) ?? walletLines[0]
+    : null;
+
+  const handleSelectWalletLine = (lineaId: string) => {
+    onSelectLine?.(lineaId);
+    if (isWalletExpanded) setIsWalletExpanded(false);
+  };
+
   return (
     <Stack spacing={2.5}>
       <HomeHeader
         greeting={greeting}
         firstName={viewModel.firstName}
+        isWalletExpanded={isMultiCompany && isWalletExpanded}
         onNotifications={onNotifications}
+        onToggleWalletExpanded={isMultiCompany ? () => setIsWalletExpanded((v) => !v) : undefined}
         unreadNotifications={unreadNotifications}
+        walletLines={isMultiCompany ? walletLines : undefined}
       />
-      <BalanceCard balance={viewModel.balance} />
-      {showMarketplacePromo && <MarketplacePromo />}
-      {viewModel.notice && (
+      {isMultiCompany && onSelectLine ? (
+        <MultiCompanyWalletStack
+          activeLineId={activeLineId}
+          balance={viewModel.balance}
+          expanded={isWalletExpanded}
+          lines={walletLines}
+          onSelectLine={handleSelectWalletLine}
+        />
+      ) : (
+        <BalanceCard balance={viewModel.balance} lineaId={activeLineId} />
+      )}
+      {!isWalletExpanded && showMarketplacePromo && <MarketplacePromo />}
+      {!isWalletExpanded && viewModel.notice && !isMultiCompany && (
         <AttentionNotice
           message={viewModel.notice.message}
           suspended={viewModel.notice.suspended}
           tone={viewModel.notice.tone}
         />
       )}
-      <ConsumptionsSection items={viewModel.consumptions} />
-      {viewModel.debt && (
+      {!isWalletExpanded && (
+        <ConsumptionsSection
+          companyName={activeLine?.empresa.nombre}
+          isLoading={isSwitchingLine}
+          items={viewModel.consumptions}
+        />
+      )}
+      {!isWalletExpanded && viewModel.debt && !isMultiCompany && (
         <DebtOverview
           debt={viewModel.debt}
         />

@@ -8,6 +8,7 @@ export type Money = Readonly<{
 
 export type InstallmentStatus =
   | "PENDIENTE"
+  | "ABONADA"
   | "VENCIDA"
   | "EN_MORA"
   | "EN_REVISION"
@@ -19,35 +20,32 @@ export type ConsumptionStatus =
   | "VENCIDO_CON_MORA"
   | "PAGADO";
 
-export type PaymentOptionKind = "PROXIMA" | "CUOTAS" | "TODAS";
+export type PaymentOptionKind = "PROXIMA" | "CUOTAS" | "TODAS" | "MONTO";
 
-/** Una cuota sin pagar, como la devuelve `/cuotas`. */
-export type PendingInstallment = Readonly<{
+/** SPEC-10: una cuota del cronograma de `/financiamientos` (pagada o no). */
+export type CalendarInstallment = Readonly<{
   installmentId: string;
   number: number;
   dueDate: string;
+  /** Lo que cuesta cancelarla hoy; en las pagadas, lo que se pagó. */
   amount: Money;
-  status: Exclude<InstallmentStatus, "PAGADA">;
-  isNext: boolean;
+  status: InstallmentStatus;
+  paidOn: string | null;
 }>;
 
-/** Card de Mis cuotas: un consumo con al menos una cuota sin pagar. */
-export type InstallmentsConsumption = Readonly<{
+/** SPEC-10: una compra financiada con todas sus cuotas, también si ya está pagada (B-1). */
+export type FinancingSchedule = Readonly<{
   consumptionId: string;
   label: string;
-  icon: PaymentIconId;
-  /** Nulos solo si el consumo no vino en `/financiamientos`. */
-  consumedOn: string | null;
-  amount: Money | null;
-  totalInstallments: number | null;
-  paidInstallments: number | null;
-  status: ConsumptionStatus | null;
-  pendingInstallments: readonly PendingInstallment[];
+  status: ConsumptionStatus;
+  totalInstallments: number;
+  installments: readonly CalendarInstallment[];
 }>;
 
+/** `GET /api/installments`: sale solo de `/financiamientos` (SPEC-10). */
 export type InstallmentsOverview = Readonly<{
-  /** Del consumo más viejo al más nuevo. Vacía si está al día. */
-  consumptions: readonly InstallmentsConsumption[];
+  /** Todas las compras financiadas con su cronograma completo, en el orden de Core. */
+  schedules: readonly FinancingSchedule[];
 }>;
 
 export type PaymentBreakdown = Readonly<{
@@ -55,6 +53,7 @@ export type PaymentBreakdown = Readonly<{
   interest: Money;
   lateFee: Money;
   reconnection: Money;
+  commissions?: Money;
 }>;
 
 export type PaymentOption = Readonly<{
@@ -64,6 +63,24 @@ export type PaymentOption = Readonly<{
   breakdown: PaymentBreakdown;
   total: Money;
   interestFree: boolean;
+  /** Solo en cuotas del marketplace con wallet de cobro: lo mínimo a pagar con wallet (deuda + IGTF). */
+  wallet?: WalletAmounts;
+}>;
+
+/** 1dfppz4ky1p: lo mínimo a pagar con wallet por una opción, en decimales con dos cifras (1 USDT = 1 USD). */
+export type WalletAmounts = Readonly<{
+  amountUsd: string;
+  igtfUsd: string;
+  totalUsdt: string;
+}>;
+
+/** A qué wallet de la empresa se pagan las cuotas del marketplace (`pagarConWallet` de Core). */
+export type WalletAccount = Readonly<{
+  address: string;
+  network: string;
+  provider: string;
+  igtfPercent: string;
+  registeredEmail: string;
 }>;
 
 export type ScheduleInstallment = Readonly<{
@@ -128,6 +145,8 @@ export type PaymentData = Readonly<{
   destination: PaymentDestination;
   quote: PaymentQuote;
   sourceBanks: readonly SourceBank[];
+  /** Solo si Core manda `pagarConWallet` (cuotas del marketplace con wallet de cobro). */
+  wallet?: WalletAccount;
 }>;
 
 export type PaymentReceipt = Readonly<{
@@ -147,6 +166,21 @@ export type CreateInstallmentReportRequest = Readonly<{
   paymentDate: string;
   bankReference: string;
   receipt?: PaymentReceipt;
+}>;
+
+/** El cuerpo de `POST /reportes-pago/wallet` de Core, sin el consumo. */
+export type CreateWalletInstallmentReportRequest = Readonly<{
+  option: Exclude<PaymentOptionKind, "MONTO">;
+  /** Solo con `CUOTAS`. */
+  installmentCount?: number;
+  pago: Readonly<{
+    walletOrigen: string;
+    correo: string;
+    hashTransaccion: string;
+    fechaPago: string;
+    montoUsdt: number;
+    captura?: Readonly<{ nombreArchivo: string; contenidoBase64: string }>;
+  }>;
 }>;
 
 export type InstallmentReportResult = Readonly<{

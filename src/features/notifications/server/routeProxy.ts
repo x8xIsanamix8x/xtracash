@@ -10,6 +10,7 @@ import {
 } from "@/features/auth/session/server/sessionCookies";
 
 import { CoreNotificationsError } from "./coreNotifications";
+import { isCoreTermsPending, termsPendingResponse } from "@/features/terms/server/termsPending";
 
 type CoreOperation = (accessToken: string, signal: AbortSignal) => Promise<unknown>;
 
@@ -20,6 +21,7 @@ function unauthenticatedResponse() {
 }
 
 function failureResponse(error: CoreNotificationsError) {
+  if (isCoreTermsPending(error)) return termsPendingResponse();
   if (error.type === "configuration" || error.type === "network") {
     return authJson({ error: "service_unavailable" }, 503);
   }

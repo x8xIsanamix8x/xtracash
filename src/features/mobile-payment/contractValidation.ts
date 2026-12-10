@@ -206,7 +206,7 @@ function parseFinancingInstallment(
 function parseFinancingPlan(value: unknown): FinancingPlan | null {
   if (
     !isRecord(value)
-    || !isPositiveInteger(value.level)
+    || !isNonNegativeInteger(value.level)
     || !isPositiveInteger(value.installmentCount)
     || !isAmountString(value.debtBs)
     || !isPositiveInteger(value.paymentEveryDays)
@@ -285,6 +285,9 @@ export function parseMobilePaymentContext(value: unknown): MobilePaymentContext 
     ...options,
     availableBs: value.availableBs,
     accessStatus: value.accessStatus as MobilePaymentContext["accessStatus"],
+    isTcp: value.isTcp === true,
+    lineaId: isUuid(value.lineaId) ? value.lineaId : null,
+    brandId: value.brandId === "la-mundial" || value.brandId === "caja-de-ahorro" || value.brandId === "bovem-capital" ? value.brandId : "default",
   };
 }
 

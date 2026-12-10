@@ -1,14 +1,14 @@
+"use client";
+
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Box, Button, ButtonBase, Stack, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import type { ScheduleItem, ScheduleStatusKind } from "../presentation";
 import { installmentsPrimary } from "./ConsumptionSummary";
-
-const { color } = homeVisualTokens;
 
 /** Ancho fijo de cada hoja (cabe "Bs. 34.372,09"), sean 1 o muchas cuotas. Si no caben, scroll. */
 const CARD_WIDTH = 118;
@@ -32,25 +32,41 @@ export const visuallyHidden = {
 const nextYellow = "#FFCD3C";
 export const nextYellowBorder = "#F2B300";
 
-export const calendarStatusStyles: Readonly<Record<ScheduleStatusKind, Readonly<{
+function getStatusStyles(
+  color: ReturnType<typeof useBrandTheme>["brand"]["color"],
+  primary: string,
+  isDefaultBrand: boolean,
+): Readonly<Record<ScheduleStatusKind, Readonly<{
   chipBg: string;
   chipColor: string;
   accent: string;
   accentText: string;
   border: string;
-}>>> = {
-  paid: { chipBg: alpha(color.positive, 0.24), chipColor: color.navy, accent: color.positive, accentText: color.navy, border: "transparent" },
-  next: { chipBg: nextYellow, chipColor: color.navy, accent: nextYellow, accentText: color.navy, border: nextYellowBorder },
-  pending: { chipBg: alpha(color.neutral, 0.16), chipColor: color.navy, accent: color.neutral, accentText: color.white, border: "transparent" },
-  overdue: { chipBg: alpha(color.orange, 0.16), chipColor: color.navy, accent: color.orange, accentText: color.white, border: color.orange },
-  late: { chipBg: alpha(color.danger, 0.14), chipColor: color.danger, accent: color.danger, accentText: color.white, border: color.danger },
-  review: { chipBg: color.surfaceTint, chipColor: color.violet, accent: color.lavender, accentText: color.navy, border: "transparent" },
-};
+}>>> {
+  return {
+    paid: {
+      chipBg: alpha(color.positive, 0.24),
+      chipColor: color.navy,
+      accent: color.positive,
+      accentText: isDefaultBrand ? color.navy : color.white,
+      border: "transparent",
+    },
+    next: { chipBg: nextYellow, chipColor: color.navy, accent: nextYellow, accentText: color.navy, border: nextYellowBorder },
+    partial: { chipBg: alpha(primary, 0.16), chipColor: color.navy, accent: primary, accentText: color.white, border: primary },
+    pending: { chipBg: alpha(color.neutral, 0.16), chipColor: color.navy, accent: color.neutral, accentText: color.white, border: "transparent" },
+    overdue: { chipBg: alpha(color.orange, 0.16), chipColor: color.navy, accent: color.orange, accentText: color.white, border: color.orange },
+    late: { chipBg: alpha(color.danger, 0.14), chipColor: color.danger, accent: color.danger, accentText: color.white, border: color.danger },
+    review: { chipBg: color.surfaceTint, chipColor: color.violet, accent: color.lavender, accentText: color.navy, border: "transparent" },
+  };
+}
 
 /** Una hoja de calendario: mes arriba, día grande, número de cuota, monto y estado. */
 function CalendarCard({ item, variant }: Readonly<{ item: ScheduleItem; variant: "standard" | "marketplace" }>) {
-  const style = calendarStatusStyles[item.status.kind];
-  const isNext = item.status.kind === "next";
+  const { brand, brandId } = useBrandTheme();
+  const { color } = brand;
+  const primary = variant === "marketplace" ? installmentsPrimary : color.installmentsPrimary;
+  const style = getStatusStyles(color, primary, brandId === "default")[item.status.kind];
+  const isHighlighted = item.isNext || item.status.kind === "next";
 
   return (
     <Stack
@@ -60,11 +76,13 @@ function CalendarCard({ item, variant }: Readonly<{ item: ScheduleItem; variant:
         overflow: "hidden",
         alignItems: "stretch",
         textAlign: "center",
-        borderRadius: `${homeVisualTokens.radius.inset}px`,
+        borderRadius: `${brand.radius.inset}px`,
         border: "2px solid",
         borderColor: style.border,
-        bgcolor: isNext ? color.white : color.neutralSurface,
-        boxShadow: isNext && variant === "standard" ? `0 6px 16px ${alpha(nextYellowBorder, 0.28)}` : "none",
+        bgcolor: isHighlighted ? color.white : color.neutralSurface,
+        boxShadow: item.status.kind === "next" && variant === "standard"
+          ? `0 6px 16px ${alpha(nextYellowBorder, 0.28)}`
+          : "none",
         opacity: item.status.kind === "paid" ? 0.65 : 1,
       }}
     >
@@ -128,6 +146,9 @@ type InstallmentScheduleProps = Readonly<{
 
 /** "Tus cuotas": calendario horizontal (estilo Cashea) con scroll lateral si no caben. */
 export function InstallmentSchedule({ items, onSelect, variant = "standard" }: InstallmentScheduleProps) {
+  const { brand } = useBrandTheme();
+  const { color } = brand;
+  const primary = variant === "marketplace" ? installmentsPrimary : color.installmentsPrimary;
   const listRef = useRef<HTMLOListElement>(null);
 
   // Al abrir, la fila arranca en la próxima cuota (solo scroll horizontal de la fila) y deja
@@ -142,14 +163,14 @@ export function InstallmentSchedule({ items, onSelect, variant = "standard" }: I
   return (
     <Box component="section" aria-labelledby="installment-schedule-title">
       <Stack direction="row" sx={{ mb: 1.25, alignItems: "center", justifyContent: "space-between" }}>
-      <Typography
-        component="h2"
-        id="installment-schedule-title"
-        sx={{ color: color.navy, fontSize: variant === "marketplace" ? "1.05rem" : "1.0625rem", fontWeight: 700 }}
-      >
-        Tus cuotas
-      </Typography>
-      {variant === "marketplace" && <Button component={Link} href="/marketplace/cuotas" size="small" sx={{ color: "#777", fontWeight: 600 }}>Ver más</Button>}
+        <Typography
+          component="h2"
+          id="installment-schedule-title"
+          sx={{ color: color.navy, fontSize: variant === "marketplace" ? "1.05rem" : "1.0625rem", fontWeight: 700 }}
+        >
+          Tus cuotas
+        </Typography>
+        {variant === "marketplace" && <Button component={Link} href="/marketplace/cuotas" size="small" sx={{ color: "#777", fontWeight: 600 }}>Ver más</Button>}
       </Stack>
       <Stack
         aria-labelledby="installment-schedule-title"
@@ -171,7 +192,7 @@ export function InstallmentSchedule({ items, onSelect, variant = "standard" }: I
           scrollSnapType: "x mandatory",
           // Cada tarjeta encaja dejando asomar la anterior.
           scrollPaddingInlineStart: `${PREVIOUS_PEEK}px`,
-          "&:focus-visible": { outline: `3px solid ${installmentsPrimary}`, outlineOffset: 2, borderRadius: 2 },
+          "&:focus-visible": { outline: `3px solid ${primary}`, outlineOffset: 2, borderRadius: 2 },
           "&::-webkit-scrollbar": { height: 6 },
           "&::-webkit-scrollbar-thumb": { borderRadius: 99, bgcolor: color.lavender },
         }}
@@ -179,7 +200,7 @@ export function InstallmentSchedule({ items, onSelect, variant = "standard" }: I
         {items.map((item) => (
           <Box
             component="li"
-            data-next={item.status.kind === "next"}
+            data-next={item.isNext}
             key={item.id}
             sx={{ flex: `0 0 ${variant === "marketplace" ? 145 : CARD_WIDTH}px`, height: variant === "marketplace" ? 198 : "auto", scrollSnapAlign: "start", display: "flex" }}
           >
@@ -190,8 +211,8 @@ export function InstallmentSchedule({ items, onSelect, variant = "standard" }: I
                 sx={{
                   width: "100%",
                   alignItems: "stretch",
-                  borderRadius: `${homeVisualTokens.radius.inset}px`,
-                  "&:focus-visible": { outline: `3px solid ${installmentsPrimary}`, outlineOffset: 2 },
+                  borderRadius: `${brand.radius.inset}px`,
+                  "&:focus-visible": { outline: `3px solid ${primary}`, outlineOffset: 2 },
                 }}
               >
                 <CalendarCard item={item} variant={variant} />

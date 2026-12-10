@@ -154,7 +154,7 @@ function parseInstallment(value: unknown): FinancingInstallment | null {
 function parseFinancing(value: unknown): FinancingPlan | null {
   if (
     !isRecord(value)
-    || !isPositiveInteger(value.nivel)
+    || !isNonNegativeInteger(value.nivel)
     || !isPositiveInteger(value.numeroCuotas)
     || !isPositiveInteger(value.pagosCadaDias)
     || !isPositiveInteger(value.plazoTotalDias)

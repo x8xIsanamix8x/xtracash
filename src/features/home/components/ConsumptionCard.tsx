@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   CheckCircleRounded,
@@ -16,8 +18,8 @@ import {
 import { alpha } from "@mui/material/styles";
 
 import { PaymentPurposeIcon } from "@/features/payment-purpose/PaymentPurposeIcon";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import type { HomeConsumptionIconName, HomeStatusTone } from "../newBusinessTypes";
-import { homeVisualTokens } from "../homeVisualTokens";
 
 /** `info` = pago en revisión (solo en Mis cuotas). */
 export type ConsumptionCardTone = HomeStatusTone | "info";
@@ -46,8 +48,6 @@ type ConsumptionCardProps = Readonly<{
   highlightLabel?: string;
 }>;
 
-const highlightColor = "#4637F5";
-
 function isDanger(item: Pick<ConsumptionCardItem, "statusLabel">) {
   return item.statusLabel === "En mora";
 }
@@ -56,6 +56,7 @@ export function StatusLabel({
   label,
   tone,
 }: Readonly<{ label: string; tone: ConsumptionCardTone }>) {
+  const { brand } = useBrandTheme();
   const positive = tone === "positive";
   const info = tone === "info";
   const danger = isDanger({ statusLabel: label });
@@ -74,13 +75,13 @@ export function StatusLabel({
         alignItems: "center",
         borderRadius: 99,
         bgcolor: positive
-          ? alpha(homeVisualTokens.color.positive, 0.24)
+          ? alpha(brand.color.positive, 0.24)
           : info
-            ? homeVisualTokens.color.surfaceTint
+            ? brand.color.surfaceTint
             : danger
-              ? alpha(homeVisualTokens.color.danger, 0.14)
-              : alpha(homeVisualTokens.color.orange, 0.14),
-        color: danger ? homeVisualTokens.color.danger : homeVisualTokens.color.navy,
+              ? alpha(brand.color.danger, 0.14)
+              : alpha(brand.color.orange, 0.14),
+        color: danger ? brand.color.danger : brand.color.navy,
       }}
     >
       {positive ? (
@@ -88,13 +89,13 @@ export function StatusLabel({
       ) : info ? (
         <HourglassTopRounded
           aria-hidden="true"
-          sx={{ color: homeVisualTokens.color.violet, fontSize: 18 }}
+          sx={{ color: brand.color.violet, fontSize: 18 }}
         />
       ) : (
         <WarningAmberRounded
           aria-hidden="true"
           sx={{
-            color: danger ? homeVisualTokens.color.danger : homeVisualTokens.color.orange,
+            color: danger ? brand.color.danger : brand.color.orange,
             fontSize: 18,
           }}
         />
@@ -109,18 +110,19 @@ export function StatusLabel({
   );
 }
 
-function progressColor(item: ConsumptionCardItem) {
-  if (item.tone === "positive" || item.tone === "info") return homeVisualTokens.color.violet;
-  return isDanger(item) ? homeVisualTokens.color.danger : homeVisualTokens.color.orange;
-}
-
 function ConsumptionCardBody({
   item,
   highlightLabel,
 }: Readonly<{ item: ConsumptionCardItem; highlightLabel?: string }>) {
+  const { brand } = useBrandTheme();
   const nextPaymentDate = item.nextPaymentDate && item.nextPaymentLabel
     ? `${item.nextPaymentLabel} · ${item.nextPaymentDate}`
     : item.nextPaymentDate;
+  const barColor = item.tone === "positive" || item.tone === "info"
+    ? brand.color.violet
+    : isDanger(item)
+      ? brand.color.danger
+      : brand.color.orange;
 
   return (
     <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
@@ -135,8 +137,8 @@ function ConsumptionCardBody({
               display: "grid",
               placeItems: "center",
               borderRadius: 2,
-              bgcolor: homeVisualTokens.color.neutralSurface,
-              color: homeVisualTokens.color.violet,
+              bgcolor: brand.color.neutralSurface,
+              color: brand.color.violet,
             }}
           >
             <PaymentPurposeIcon iconId={item.icon} sx={{ fontSize: 28 }} />
@@ -145,7 +147,7 @@ function ConsumptionCardBody({
             <Typography
               component="h3"
               sx={{
-                color: homeVisualTokens.color.navy,
+                color: brand.color.navy,
                 fontWeight: 800,
                 overflowWrap: "anywhere",
               }}
@@ -153,7 +155,7 @@ function ConsumptionCardBody({
               {item.label}
             </Typography>
             {item.amount && (
-              <Typography sx={{ color: homeVisualTokens.color.neutral, fontSize: "0.875rem" }}>
+              <Typography sx={{ color: brand.color.neutral, fontSize: "0.875rem" }}>
                 {item.amount}
               </Typography>
             )}
@@ -170,10 +172,10 @@ function ConsumptionCardBody({
               sx={{
                 height: 7,
                 borderRadius: 99,
-                bgcolor: homeVisualTokens.color.lavender,
+                bgcolor: brand.color.lavender,
                 "& .MuiLinearProgress-bar": {
                   borderRadius: 99,
-                  bgcolor: progressColor(item),
+                  bgcolor: barColor,
                 },
               }}
             />
@@ -183,7 +185,7 @@ function ConsumptionCardBody({
             spacing={1}
             sx={{ alignItems: "flex-start", justifyContent: "space-between" }}
           >
-            <Typography sx={{ color: homeVisualTokens.color.neutral, fontSize: "0.8125rem" }}>
+            <Typography sx={{ color: brand.color.neutral, fontSize: "0.8125rem" }}>
               {item.installmentProgress}
             </Typography>
             {(nextPaymentDate || item.nextPaymentAmount) && (
@@ -194,8 +196,8 @@ function ConsumptionCardBody({
                     sx={{
                       px: 1,
                       borderRadius: 99,
-                      bgcolor: highlightColor,
-                      color: homeVisualTokens.color.white,
+                      bgcolor: brand.color.installmentsPrimary,
+                      color: brand.color.white,
                       fontSize: "0.75rem",
                       fontWeight: 700,
                       lineHeight: 1.6,
@@ -206,14 +208,14 @@ function ConsumptionCardBody({
                 )}
                 {item.nextPaymentAmount && (
                   <Typography
-                    sx={{ color: homeVisualTokens.color.navy, fontSize: "0.8125rem", fontWeight: 800 }}
+                    sx={{ color: brand.color.navy, fontSize: "0.8125rem", fontWeight: 800 }}
                   >
                     {item.nextPaymentAmount}
                   </Typography>
                 )}
                 {nextPaymentDate && (
                   <Typography
-                    sx={{ color: homeVisualTokens.color.navy, fontSize: "0.8125rem", fontWeight: 800 }}
+                    sx={{ color: brand.color.navy, fontSize: "0.8125rem", fontWeight: 800 }}
                   >
                     {nextPaymentDate}
                   </Typography>
@@ -228,7 +230,9 @@ function ConsumptionCardBody({
 }
 
 export function ConsumptionCard({ item, href, highlightLabel }: ConsumptionCardProps) {
+  const { brand } = useBrandTheme();
   const highlighted = Boolean(highlightLabel);
+  const highlightColor = brand.color.installmentsPrimary;
 
   return (
     <Card
@@ -238,10 +242,10 @@ export function ConsumptionCard({ item, href, highlightLabel }: ConsumptionCardP
         borderWidth: highlighted ? 2 : 1,
         borderColor: highlighted
           ? highlightColor
-          : alpha(homeVisualTokens.color.violet, 0.12),
-        borderRadius: `${homeVisualTokens.radius.card}px`,
-        bgcolor: homeVisualTokens.color.white,
-        boxShadow: `0 8px 22px ${alpha(homeVisualTokens.color.black, 0.06)}`,
+          : alpha(brand.color.violet, 0.12),
+        borderRadius: `${brand.radius.card}px`,
+        bgcolor: brand.color.white,
+        boxShadow: `0 8px 22px ${alpha(brand.color.black, 0.06)}`,
       }}
     >
       {href ? (

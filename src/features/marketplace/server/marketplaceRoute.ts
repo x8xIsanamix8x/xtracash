@@ -6,6 +6,7 @@ import { authJson } from "@/features/auth/session/server/routeResponses";
 import { refreshAuthSession } from "@/features/auth/session/server/sessionManager";
 import { clearAuthSessionCookies, readAuthCookieSession, setAuthSessionCookies } from "@/features/auth/session/server/sessionCookies";
 import { requestMarketplaceCore, requestMarketplaceImage, type MarketplaceCoreResult } from "./marketplaceCore";
+import { isCoreTermsPending, termsPendingResponse } from "@/features/terms/server/termsPending";
 
 function unauthenticated() { const response = authJson({ error: "unauthenticated" }, 401); clearAuthSessionCookies(response); return response; }
 function unavailable() { return authJson({ error: "service_unavailable" }, 503); }
@@ -13,6 +14,7 @@ async function execute(accessToken: string, path: string, request: NextRequest, 
   return requestMarketplaceCore(accessToken, path, request.signal, method, body);
 }
 function failure(error: unknown) {
+  if (isCoreTermsPending(error)) return termsPendingResponse();
   if (error instanceof Error && "status" in error) {
     const e = error as Error & { status: number; body: unknown };
     const payload = e.body && typeof e.body === "object" ? e.body as Record<string, unknown> : {};

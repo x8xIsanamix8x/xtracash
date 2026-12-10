@@ -65,3 +65,35 @@ test("los documentos admiten JPEG, PNG o WEBP no vacíos de hasta 5 MB", () => {
   const oversized = { name: "grande.png", size: ACTIVATION_DOCUMENT_MAX_BYTES + 1, type: "image/png" };
   assert.match(validateActivationDocument(oversized), /5 MB/);
 });
+
+test("las dos fotos juntas no pueden pasar el límite del hosting (1dfppz4m2jz)", async () => {
+  const { ACTIVATION_UPLOAD_MAX_BYTES, validateActivationUpload } = await import("../../src/features/preloaded-activation/validation.ts");
+  assert.equal(validateActivationUpload({ size: 1024 * 1024 }, { size: 1024 * 1024 }), null);
+  assert.equal(validateActivationUpload({ size: ACTIVATION_UPLOAD_MAX_BYTES / 2 }, { size: ACTIVATION_UPLOAD_MAX_BYTES / 2 }), null);
+  assert.match(validateActivationUpload({ size: ACTIVATION_UPLOAD_MAX_BYTES }, { size: 1 }), /pesan demasiado/);
+});
+
+test("la foto se reduce a 1600 px por el lado mayor sin agrandar las chicas", async () => {
+  const { scaledImageSize, compressActivationImage } = await import("../../src/features/preloaded-activation/compressImage.ts");
+  assert.deepEqual(scaledImageSize(4000, 3000), { width: 1600, height: 1200 });
+  assert.deepEqual(scaledImageSize(3000, 4000), { width: 1200, height: 1600 });
+  assert.deepEqual(scaledImageSize(800, 600), { width: 800, height: 600 });
+  const liviana = new File([new Uint8Array(10)], "cedula.jpg", { type: "image/jpeg" });
+  assert.equal(await compressActivationImage(liviana), liviana);
+});
+
+test("el 413 del hosting y los 5xx sin JSON se distinguen del error genérico", async () => {
+  const { submitPreloadedActivation, resendActivationEmail } = await import("../../src/features/preloaded-activation/services/activation.ts");
+  const originalFetch = globalThis.fetch;
+  const codeFor = async (response, call = () => submitPreloadedActivation(new FormData(), new AbortController().signal)) => {
+    globalThis.fetch = async () => response;
+    try { await call(); return "OK"; } catch (error) { return error.code; }
+  };
+  try {
+    assert.equal(await codeFor(new Response("", { status: 413 })), "ENVIO_MUY_PESADO");
+    assert.equal(await codeFor(new Response("<html>504</html>", { status: 504 })), "UNAVAILABLE");
+    assert.equal(await codeFor(new Response("<html></html>", { status: 400 })), "UNKNOWN");
+    const sinEnviar = new Response(JSON.stringify({ error: "ACTIVACION_SIN_ENVIAR" }), { status: 409 });
+    assert.equal(await codeFor(sinEnviar, () => resendActivationEmail({ nacionalidad: "V", cedula: "1", correo: "a@b.c" }, new AbortController().signal)), "ACTIVACION_SIN_ENVIAR");
+  } finally { globalThis.fetch = originalFetch; }
+});

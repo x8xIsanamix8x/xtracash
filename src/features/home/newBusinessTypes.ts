@@ -1,3 +1,4 @@
+import type { BrandId } from "@/theme/brands";
 import type { PaymentIconId } from "../payment-purpose/types";
 
 export type HomeMoney = Readonly<{
@@ -21,6 +22,7 @@ export type HomeConsumptionIconName = PaymentIconId;
  */
 export type NewBusinessHomeData = Readonly<{
   fullName: string;
+  brand?: BrandId;
   balance: Readonly<{
     available: HomeMoney;
     totalCredit: HomeMoney;

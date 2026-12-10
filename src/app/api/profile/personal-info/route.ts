@@ -12,6 +12,7 @@ import {
   CoreProfileError,
   getProfilePersonalInfoFromCore,
 } from "@/features/profile/server/coreProfile";
+import { isCoreTermsPending, termsPendingResponse } from "@/features/terms/server/termsPending";
 
 function unauthenticatedResponse() {
   const response = authJson({ error: "unauthenticated" }, 401);
@@ -24,6 +25,7 @@ function serviceUnavailableResponse() {
 }
 
 function coreFailureResponse(error: CoreProfileError) {
+  if (isCoreTermsPending(error)) return termsPendingResponse();
   if (error.type === "configuration" || error.type === "network") {
     return serviceUnavailableResponse();
   }

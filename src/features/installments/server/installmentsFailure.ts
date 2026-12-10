@@ -13,6 +13,7 @@ export type InstallmentsFailureResponse = Readonly<{
     error: InstallmentsBffError | "service_unavailable" | "upstream_error";
     expectedAmountBs?: string;
     reportedAmountBs?: string;
+    minimumUsdt?: string;
   }>;
 }>;
 
@@ -50,6 +51,25 @@ export function getInstallmentsFailureResponse(
     if (code === "SIN_DEUDA") {
       return { status: 400, body: { error: "no_debt" } };
     }
+    if (code === "CAPTURA_INVALIDA") {
+      return { status: 400, body: { error: "invalid_payment_support" } };
+    }
+    return { status: 400, body: { error: "invalid_request" } };
+  }
+
+  // Pago de cuotas con wallet (1dfppz4ky1p).
+  if (failure.status === 422) {
+    if (code === "MONTO_NO_COINCIDE") {
+      return {
+        status: 400,
+        body: {
+          error: "wallet_amount_too_low",
+          ...(failure.problem?.minimumUsdt ? { minimumUsdt: failure.problem.minimumUsdt } : {}),
+        },
+      };
+    }
+    if (code === "SIN_TASA_BCV") return { status: 400, body: { error: "rate_unavailable" } };
+    if (code === "NO_ES_MARKETPLACE") return { status: 409, body: { error: "wallet_unavailable" } };
     return { status: 400, body: { error: "invalid_request" } };
   }
 
@@ -65,6 +85,8 @@ export function getInstallmentsFailureResponse(
   }
 
   if (failure.status === 409) {
+    if (code === "HASH_USADO") return { status: 409, body: { error: "hash_used" } };
+    if (code === "WALLET_NO_CONFIGURADA") return { status: 409, body: { error: "wallet_unavailable" } };
     return { status: 409, body: { error: "report_pending" } };
   }
 

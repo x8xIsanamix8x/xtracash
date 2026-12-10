@@ -13,6 +13,7 @@ import {
   getCreditMovementsFromCore,
 } from "@/features/credit-movements/server/coreCreditMovements";
 import { parseCreditMovementQuery } from "@/features/credit-movements/server/queryValidation";
+import { isCoreTermsPending, termsPendingResponse } from "@/features/terms/server/termsPending";
 
 function unauthenticatedResponse() {
   const response = authJson({ error: "unauthenticated" }, 401);
@@ -25,6 +26,7 @@ function serviceUnavailableResponse() {
 }
 
 function coreFailureResponse(error: CoreCreditMovementsError) {
+  if (isCoreTermsPending(error)) return termsPendingResponse();
   if (error.type === "configuration" || error.type === "network") {
     return serviceUnavailableResponse();
   }

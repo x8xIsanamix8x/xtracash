@@ -97,7 +97,7 @@ test.describe("SPEC-06/07 · Reporte de pago", () => {
     const detailCalls = bff.calls(detailPath);
     await page.getByRole("link", { name: "Ver mis cuotas" }).click();
     await expect(page).toHaveURL(/\/installments$/);
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByRole("region", { name: "2 cuotas el 7 de octubre" }).getByRole("listitem")).toHaveCount(2);
     expect(bff.calls("/api/installments")).toBeGreaterThanOrEqual(1);
     expect(bff.calls(detailPath)).toBeGreaterThanOrEqual(detailCalls);
   });

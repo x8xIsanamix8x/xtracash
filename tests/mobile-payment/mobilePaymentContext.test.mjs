@@ -14,6 +14,7 @@ import {
 const contextPayload = {
   availableBs: "31450.00",
   accessStatus: "active",
+  isTcp: false,
   banks: [{ code: "0102", name: "Banco de Venezuela" }],
   contacts: [{
     id: "01a053c5-8c3e-737c-a1b8-79a1a537288d",
@@ -26,7 +27,7 @@ const contextPayload = {
 };
 
 test("valida el saldo y estado del contexto de Pago Móvil", () => {
-  assert.deepEqual(parseMobilePaymentContext(contextPayload), contextPayload);
+  assert.deepEqual(parseMobilePaymentContext(contextPayload), { ...contextPayload, lineaId: null, brandId: "default" });
 
   for (const accessStatus of ["suspended", "blocked"]) {
     assert.equal(
@@ -34,6 +35,12 @@ test("valida el saldo y estado del contexto de Pago Móvil", () => {
       accessStatus,
     );
   }
+});
+
+test("conserva la identidad de La Mundial por línea y no confunde TCP con empresa", () => {
+  const lineaId = "01a053c5-8c3e-737c-a1b8-79a1a537288d";
+  assert.equal(parseMobilePaymentContext({ ...contextPayload, lineaId, brandId: "la-mundial" })?.brandId, "la-mundial");
+  assert.equal(parseMobilePaymentContext({ ...contextPayload, isTcp: true, brandId: "bovem-capital" })?.brandId, "bovem-capital");
 });
 
 test("rechaza importes y estados no documentados", () => {
@@ -101,4 +108,10 @@ test("conserva el estado individual cuando el servidor rechaza una solicitud", (
     error: "business_rule",
     accessStatus: "active",
   }), null);
+});
+
+test("TCP (1dfppz4nr96): el contexto conserva isTcp y lo asume falso si no viene", () => {
+  assert.equal(parseMobilePaymentContext({ ...contextPayload, isTcp: true }).isTcp, true);
+  const { isTcp: _omitido, ...sinTcp } = contextPayload;
+  assert.equal(parseMobilePaymentContext(sinTcp).isTcp, false);
 });

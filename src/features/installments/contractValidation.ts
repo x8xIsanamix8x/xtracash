@@ -1,17 +1,20 @@
 import { normalizePaymentIconId } from "../mobile-payment/paymentPurpose";
+import { isCalendarDate } from "./calendarDate";
 import type {
+  CalendarInstallment,
   ConsumptionDetail,
   ConsumptionStatus,
+  FinancingSchedule,
   InstallmentReportResult,
   InstallmentStatus,
-  InstallmentsConsumption,
   InstallmentsOverview,
   Money,
   PaymentData,
   PaymentOption,
-  PendingInstallment,
   ScheduleInstallment,
   SourceBank,
+  WalletAccount,
+  WalletAmounts,
 } from "./types";
 
 const decimalPattern = /^(\d+)(?:\.(\d+))?$/;
@@ -21,6 +24,7 @@ const bankCodePattern = /^\d{4}$/;
 
 const installmentStatuses = new Set<InstallmentStatus>([
   "PENDIENTE",
+  "ABONADA",
   "VENCIDA",
   "EN_MORA",
   "EN_REVISION",
@@ -111,6 +115,32 @@ function parseList<T>(value: unknown, parse: (item: unknown) => T | null): T[] |
   return items.some((item) => item === null) ? null : items as T[];
 }
 
+/**
+ * El `wallet` de una opción; null si no viene o no sirve (entonces no se ofrece la wallet).
+ * Core lo manda como `montoUsd` y el BFF como `amountUsd`: el mismo parser lee ambos lados.
+ */
+export function parseWalletAmounts(value: unknown): WalletAmounts | null {
+  if (!isRecord(value)) return null;
+  const amountUsd = normalizeAmount(value.amountUsd ?? value.montoUsd);
+  const igtfUsd = normalizeAmount(value.igtfUsd);
+  const totalUsdt = normalizeAmount(value.totalUsdt);
+  return amountUsd && igtfUsd && totalUsdt && Number(totalUsdt) > 0
+    ? { amountUsd, igtfUsd, totalUsdt }
+    : null;
+}
+
+/** La wallet de cobro ya en inglés; null si falta la dirección o la red. */
+export function parseWalletAccount(value: unknown): WalletAccount | null {
+  if (!isRecord(value) || !isNonEmptyString(value.address) || !isNonEmptyString(value.network)) return null;
+  return {
+    address: value.address.trim(),
+    network: value.network.trim(),
+    provider: isNonEmptyString(value.provider) ? value.provider.trim() : "CRIXTO",
+    igtfPercent: isNonEmptyString(value.igtfPercent) ? value.igtfPercent.trim() : "",
+    registeredEmail: isNonEmptyString(value.registeredEmail) ? value.registeredEmail.trim() : "",
+  };
+}
+
 export function parsePaymentOption(value: unknown): PaymentOption | null {
   if (!isRecord(value) || !isRecord(value.breakdown)) return null;
 
@@ -118,6 +148,7 @@ export function parsePaymentOption(value: unknown): PaymentOption | null {
   const interest = parseMoney(value.breakdown.interest);
   const lateFee = parseMoney(value.breakdown.lateFee);
   const reconnection = parseMoney(value.breakdown.reconnection);
+  const commissions = parseNullable(value.breakdown.commissions, parseMoney);
   const total = parseMoney(value.total);
   const installments = parseList(
     value.installments,
@@ -134,6 +165,7 @@ export function parsePaymentOption(value: unknown): PaymentOption | null {
     || !interest
     || !lateFee
     || !reconnection
+    || !commissions.ok
     || !total
   ) {
     return null;
@@ -143,10 +175,21 @@ export function parsePaymentOption(value: unknown): PaymentOption | null {
     installmentCount: value.installmentCount,
     installments,
     lastDueDate: value.lastDueDate,
-    breakdown: { capital, interest, lateFee, reconnection },
+    breakdown: {
+      capital,
+      interest,
+      lateFee,
+      reconnection,
+      ...(commissions.value ? { commissions: commissions.value } : {}),
+    },
     total,
     interestFree: value.interestFree,
+    ...withWallet(parseWalletAmounts(value.wallet)),
   };
+}
+
+function withWallet<T>(wallet: T | null) {
+  return wallet ? { wallet } : {};
 }
 
 export function parseSourceBank(value: unknown): SourceBank | null {
@@ -163,18 +206,26 @@ export function parseSourceBank(value: unknown): SourceBank | null {
 
 // --- Respuestas del BFF (el navegador vuelve a validar lo que recibe) ---
 
-function parsePendingInstallment(value: unknown): PendingInstallment | null {
+/** Fecha real (no `2026-02-30`): una cuota en un día que no existe no cabría en el calendario. */
+function isRealDate(value: unknown): value is string {
+  return typeof value === "string" && isCalendarDate(value);
+}
+
+function parseCalendarInstallment(value: unknown): CalendarInstallment | null {
   if (!isRecord(value)) return null;
   const amount = parseMoney(value.amount);
   const status = parseInstallmentStatus(value.status);
+  const paidOn = parseNullable(
+    value.paidOn,
+    (item) => (isRealDate(item) ? item : null),
+  );
   if (
     !isUuid(value.installmentId)
     || !isPositiveInteger(value.number)
-    || !isCalendarDateString(value.dueDate)
-    || typeof value.isNext !== "boolean"
+    || !isRealDate(value.dueDate)
     || !amount
     || status === null
-    || status === "PAGADA"
+    || !paidOn.ok
   ) {
     return null;
   }
@@ -184,59 +235,37 @@ function parsePendingInstallment(value: unknown): PendingInstallment | null {
     dueDate: value.dueDate,
     amount,
     status,
-    isNext: value.isNext,
+    paidOn: paidOn.value,
   };
 }
 
-function parseInstallmentsConsumption(value: unknown): InstallmentsConsumption | null {
+function parseFinancingSchedule(value: unknown): FinancingSchedule | null {
   if (!isRecord(value)) return null;
-  const amount = parseNullable(value.amount, parseMoney);
-  const status = parseNullable(value.status, parseConsumptionStatus);
-  const consumedOn = parseNullable(
-    value.consumedOn,
-    (item) => (isCalendarDateString(item) ? item : null),
-  );
-  const totalInstallments = parseNullable(
-    value.totalInstallments,
-    (item) => (isPositiveInteger(item) ? item : null),
-  );
-  const paidInstallments = parseNullable(
-    value.paidInstallments,
-    (item) => (isNonNegativeInteger(item) ? item : null),
-  );
-  const pendingInstallments = parseList(value.pendingInstallments, parsePendingInstallment);
-
+  const status = parseConsumptionStatus(value.status);
+  const installments = parseList(value.installments, parseCalendarInstallment);
   if (
     !isUuid(value.consumptionId)
     || !isNonEmptyString(value.label)
-    || !amount.ok
-    || !status.ok
-    || !consumedOn.ok
-    || !totalInstallments.ok
-    || !paidInstallments.ok
-    || pendingInstallments === null
-    || pendingInstallments.length === 0
+    || status === null
+    || !isPositiveInteger(value.totalInstallments)
+    || installments === null
   ) {
     return null;
   }
-
   return {
     consumptionId: value.consumptionId,
-    label: value.label,
-    icon: parseIcon(value.icon),
-    consumedOn: consumedOn.value,
-    amount: amount.value,
-    totalInstallments: totalInstallments.value,
-    paidInstallments: paidInstallments.value,
-    status: status.value,
-    pendingInstallments,
+    label: value.label.trim(),
+    status,
+    totalInstallments: value.totalInstallments,
+    installments,
   };
 }
 
+/** SPEC-10: `GET /api/installments` trae solo los cronogramas de `/financiamientos`. */
 export function parseInstallmentsOverview(value: unknown): InstallmentsOverview | null {
   if (!isRecord(value)) return null;
-  const consumptions = parseList(value.consumptions, parseInstallmentsConsumption);
-  return consumptions === null ? null : { consumptions };
+  const schedules = parseList(value.schedules, parseFinancingSchedule);
+  return schedules === null ? null : { schedules };
 }
 
 export function parseScheduleInstallment(value: unknown): ScheduleInstallment | null {
@@ -391,6 +420,7 @@ export function parsePaymentData(value: unknown): PaymentData | null {
       options,
     },
     sourceBanks,
+    ...withWallet(parseWalletAccount(value.wallet)),
   };
 }
 
@@ -427,9 +457,15 @@ export type InstallmentsBffError =
   | "payment_data_unconfigured"
   | "payment_support_too_large"
   | "rate_unavailable"
-  | "report_pending";
+  | "report_pending"
+  | "hash_used"
+  | "wallet_unavailable"
+  | "wallet_amount_too_low";
 
 const bffErrors = new Set<InstallmentsBffError>([
+  "hash_used",
+  "wallet_unavailable",
+  "wallet_amount_too_low",
   "amount_mismatch",
   "consumption_not_found",
   "invalid_payment_support",
@@ -445,6 +481,8 @@ export type ParsedInstallmentsBffError = Readonly<{
   error: InstallmentsBffError;
   expectedAmountBs: string | null;
   reportedAmountBs: string | null;
+  /** Solo con `wallet_amount_too_low`: lo mínimo en USDT con el IGTF. */
+  minimumUsdt?: string;
 }>;
 
 export function parseInstallmentsBffError(value: unknown): ParsedInstallmentsBffError | null {
@@ -453,5 +491,12 @@ export function parseInstallmentsBffError(value: unknown): ParsedInstallmentsBff
     error: value.error as InstallmentsBffError,
     expectedAmountBs: normalizeAmount(value.expectedAmountBs),
     reportedAmountBs: normalizeAmount(value.reportedAmountBs),
+    ...optionalMinimum(value.minimumUsdt),
   };
+}
+
+/** `{ minimumUsdt }` solo si viene un decimal válido. */
+export function optionalMinimum(value: unknown) {
+  const minimumUsdt = normalizeAmount(value);
+  return minimumUsdt ? { minimumUsdt } : {};
 }
