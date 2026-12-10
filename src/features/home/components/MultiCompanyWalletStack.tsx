@@ -414,7 +414,9 @@ export function MultiCompanyWalletStack({
                 >
                   {dueDateLabel
                     ? `Siguiente cuota · Vence ${dueDateLabel}`
-                    : "Estado de pagos"}
+                    : activeLine.empresa.tipoServicio === "TCP"
+                      ? "Corte mensual · Día 14"
+                      : "Estado de pagos"}
                 </Typography>
                 <Typography
                   sx={{
@@ -427,7 +429,9 @@ export function MultiCompanyWalletStack({
                 >
                   {activeLine.pagoMinimo.bs > 0
                     ? (isVisible ? formatWalletBs(activeLine.pagoMinimo.bs) : "Bs. ••••")
-                    : "Al día"}
+                    : activeLine.empresa.tipoServicio === "TCP" && activeLine.pagoTotal.bs > 0
+                      ? "Sin corte aún"
+                      : "Al día"}
                 </Typography>
               </Stack>
               <Button
