@@ -286,6 +286,8 @@ export function parseMobilePaymentContext(value: unknown): MobilePaymentContext 
     availableBs: value.availableBs,
     accessStatus: value.accessStatus as MobilePaymentContext["accessStatus"],
     isTcp: value.isTcp === true,
+    lineaId: isUuid(value.lineaId) ? value.lineaId : null,
+    brandId: value.brandId === "la-mundial" || value.brandId === "caja-de-ahorro" || value.brandId === "bovem-capital" ? value.brandId : "default",
   };
 }
 

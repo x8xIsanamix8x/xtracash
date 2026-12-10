@@ -127,8 +127,9 @@ export async function getMobilePaymentOptions(
 
 export async function getMobilePaymentContext(
   signal: AbortSignal,
+  lineaId?: string | null,
 ): Promise<MobilePaymentContext> {
-  const response = await request("/api/mobile-payment/context", {}, signal);
+  const response = await request(lineaId ? `/api/mobile-payment/context?lineaId=${encodeURIComponent(lineaId)}` : "/api/mobile-payment/context", {}, signal);
   const context = parseMobilePaymentContext(await readJson(response));
   if (context === null) throw new MobilePaymentServiceError("invalid");
   return context;
@@ -155,9 +156,10 @@ export async function initiateMobilePayment(
 export async function confirmMobilePayment(
   operationId: string,
   signal: AbortSignal,
+  lineaId?: string | null,
 ): Promise<ConfirmedPayment> {
   const response = await request(
-    `/api/pagos-salientes/${encodeURIComponent(operationId)}/confirmacion`,
+    `/api/pagos-salientes/${encodeURIComponent(operationId)}/confirmacion${lineaId ? `?lineaId=${encodeURIComponent(lineaId)}` : ""}`,
     { method: "POST" },
     signal,
   );

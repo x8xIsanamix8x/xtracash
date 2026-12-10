@@ -216,8 +216,10 @@ function HomeHeader({
 
 function BalanceCard({
   balance,
+  lineaId,
 }: Readonly<{
   balance: HomeDashboardViewModel["balance"];
+  lineaId?: string | null;
 }>) {
   const { brand } = useBrandTheme();
   const [isAvailableVisible, setIsAvailableVisible] = useState(false);
@@ -302,7 +304,7 @@ function BalanceCard({
         <Button
           component={Link}
           fullWidth
-          href={isReportAction ? "/installments" : "/mobile-payment"}
+          href={isReportAction ? "/installments" : lineaId ? `/mobile-payment?lineaId=${encodeURIComponent(lineaId)}` : "/mobile-payment"}
           sx={actionStyles}
           variant="contained"
         >
@@ -587,7 +589,7 @@ export function NewBusinessHomeDashboard({
           onSelectLine={handleSelectWalletLine}
         />
       ) : (
-        <BalanceCard balance={viewModel.balance} />
+        <BalanceCard balance={viewModel.balance} lineaId={activeLineId} />
       )}
       {!isWalletExpanded && showMarketplacePromo && <MarketplacePromo />}
       {!isWalletExpanded && viewModel.notice && !isMultiCompany && (
