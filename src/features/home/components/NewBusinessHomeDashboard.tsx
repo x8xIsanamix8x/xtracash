@@ -4,8 +4,6 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  KeyboardArrowDownRounded,
-  KeyboardArrowUpRounded,
   LockRounded,
   NotificationsNoneRounded,
   VisibilityOffRounded,
@@ -66,22 +64,10 @@ function HomeHeader({
   const { brand } = useBrandTheme();
   const walletCount = walletLines?.length ?? 0;
   const isMultiCompany = walletCount > 1;
-  const upcomingCount = walletLines?.filter(
-    (line) => line.estadoPago === "PENDIENTE_PAGO",
-  ).length ?? 0;
-  const blockedCount = walletLines?.filter(
-    (line) => line.estado === "BLOQUEADA" || line.estadoPago === "BLOQUEADA",
-  ).length ?? 0;
   const combinedAvailableBs = walletLines?.reduce(
     (sum, line) => sum + (line.estado === "SUSPENDIDA" ? 0 : line.disponible.bs),
     0,
   ) ?? 0;
-
-  const compactSubtitle = blockedCount > 0
-    ? `${walletCount} empresas activas · ${blockedCount} en mora`
-    : upcomingCount > 0
-      ? `${walletCount} empresas activas · ${upcomingCount} ${upcomingCount === 1 ? "cuota próxima" : "cuotas próximas"}`
-      : `${walletCount} empresas activas · Todas al día`;
 
   return (
     <Stack component="header" spacing={1.5}>
@@ -117,30 +103,43 @@ function HomeHeader({
                 ? `Mi Billetera (${walletCount} empresas)`
                 : `${greeting}, ${firstName}`}
             </Typography>
-            <Typography
-              sx={{
-                color: brand.color.primary,
-                fontSize: "0.71875rem",
-                fontWeight: 600,
-                letterSpacing: "-0.015em",
-              }}
-            >
-              {isWalletExpanded
-                ? `Cupo combinado: ${formatWalletBs(combinedAvailableBs)}`
-                : compactSubtitle}
-            </Typography>
+            {isWalletExpanded ? (
+              <Typography sx={{ color: brand.color.primary, fontSize: "0.71875rem", fontWeight: 600 }}>
+                Cupo combinado: {formatWalletBs(combinedAvailableBs)}
+              </Typography>
+            ) : (
+              <Button
+                type="button"
+                onClick={onToggleWalletExpanded}
+                aria-expanded={false}
+                aria-label={`Ver todas las ${walletCount} empresas vinculadas`}
+                sx={{
+                  alignSelf: "flex-start",
+                  minWidth: 0,
+                  minHeight: 24,
+                  p: 0,
+                  color: brand.color.primary,
+                  fontSize: "0.71875rem",
+                  fontWeight: 600,
+                  letterSpacing: "-0.015em",
+                  lineHeight: 1.3,
+                  textAlign: "left",
+                  textTransform: "none",
+                  "&:hover": { bgcolor: "transparent", textDecoration: "underline" },
+                }}
+              >
+                Wallet · {walletCount} empresas vinculadas · Ver todas
+              </Button>
+            )}
           </Stack>
         )}
 
         <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", flexShrink: 0 }}>
-          {isMultiCompany && onToggleWalletExpanded && (
+          {isMultiCompany && isWalletExpanded && onToggleWalletExpanded && (
             <Button
               type="button"
               size="small"
               onClick={onToggleWalletExpanded}
-              endIcon={isWalletExpanded
-                ? <KeyboardArrowUpRounded sx={{ fontSize: 16, ml: -0.5 }} />
-                : <KeyboardArrowDownRounded sx={{ fontSize: 16, ml: -0.5 }} />}
               sx={{
                 borderRadius: "999px",
                 px: 1.25,
@@ -159,7 +158,7 @@ function HomeHeader({
                 },
               }}
             >
-              {isWalletExpanded ? "Colapsar" : `Ver todas (${walletCount})`}
+              Volver
             </Button>
           )}
           {!isWalletExpanded && (
@@ -381,7 +380,7 @@ function ConsumptionsSection({
             letterSpacing: "-0.02em",
           }}
         >
-          {companyName ? `Mis consumos · ${companyName}` : "Mis consumos"}
+          {companyName ? `Mis consumos en ${companyName}` : "Mis consumos"}
         </Typography>
         {items.length > 0 && !isLoading && (
           <Button
