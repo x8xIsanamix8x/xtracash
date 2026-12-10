@@ -1,5 +1,6 @@
 import { InstallmentsListView } from "@/features/installments";
 
-export default function InstallmentsPage() {
-  return <InstallmentsListView />;
+export default async function InstallmentsPage({ searchParams }: PageProps<"/installments">) {
+  const { lineaId } = await searchParams;
+  return <InstallmentsListView lineaId={typeof lineaId === "string" ? lineaId : null} />;
 }
