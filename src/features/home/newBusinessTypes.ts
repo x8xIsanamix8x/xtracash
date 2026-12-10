@@ -23,6 +23,7 @@ export type HomeConsumptionIconName = PaymentIconId;
 export type NewBusinessHomeData = Readonly<{
   fullName: string;
   brand?: BrandId;
+  serviceType?: string;
   balance: Readonly<{
     available: HomeMoney;
     totalCredit: HomeMoney;

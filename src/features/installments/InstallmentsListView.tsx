@@ -142,7 +142,8 @@ function InstallmentsCalendarPanel({
   } as const;
 
   const [today] = useState(() => getCaracasCalendarDate());
-  const allowPartialMora = variant === "standard" && brandId === "la-mundial";
+  const allowPartialMora = variant === "standard"
+    && (brandId === "la-mundial" || brandId === "bovem-capital" || brandId === "caja-de-ahorro");
   const entries = useMemo(
     () => createCalendarEntries(schedules, today, { allowPartialMora }),
     [schedules, today, allowPartialMora],

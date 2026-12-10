@@ -45,6 +45,8 @@ export function supportsPartialAmountOption(
 ): boolean {
   return (
     brandId === "la-mundial"
+    || brandId === "bovem-capital"
+    || brandId === "caja-de-ahorro"
     || Number(quote.allPending?.breakdown.commissions?.bs ?? 0) > 0
     || Number(quote.nextInstallment?.breakdown.commissions?.bs ?? 0) > 0
   );
