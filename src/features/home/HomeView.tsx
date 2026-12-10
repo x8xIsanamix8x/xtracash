@@ -292,9 +292,11 @@ export function HomeView() {
             transition: "background-color 900ms ease-in-out, color 650ms ease-in-out, border-color 900ms ease-in-out, box-shadow 900ms ease-in-out",
           },
           "@media (prefers-reduced-motion: reduce)": {
-            transition: "background-color 200ms ease-in-out",
-            "& :is(.MuiTypography-root, .MuiButtonBase-root, .MuiSvgIcon-root, .MuiPaper-root, .MuiBottomNavigation-root)": {
-              transition: "background-color 200ms ease-in-out, color 200ms ease-in-out, border-color 200ms ease-in-out",
+            'html:not([data-home-motion="full"]) &': {
+              transition: "background-color 200ms ease-in-out",
+              "& :is(.MuiTypography-root, .MuiButtonBase-root, .MuiSvgIcon-root, .MuiPaper-root, .MuiBottomNavigation-root)": {
+                transition: "background-color 200ms ease-in-out, color 200ms ease-in-out, border-color 200ms ease-in-out",
+              },
             },
           },
         }),

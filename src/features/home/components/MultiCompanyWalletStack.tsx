@@ -126,7 +126,8 @@ export function MultiCompanyWalletStack({
       || typeof activeCard.animate !== "function"
     ) return;
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (document.documentElement.dataset.homeMotion !== "full"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const fade = activeCard.animate([{ opacity: 0.82 }, { opacity: 1 }], {
         duration: 200,
         easing: "ease-in-out",
@@ -191,7 +192,8 @@ export function MultiCompanyWalletStack({
     if (
       activeCard
       && typeof activeCard.animate === "function"
-      && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      && (document.documentElement.dataset.homeMotion === "full"
+        || !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
     ) {
       // Primero sale la tarjeta anterior, conservando sus datos y su tema.
       const outgoing = activeCard.animate([
@@ -420,7 +422,9 @@ export function MultiCompanyWalletStack({
             transformOrigin: "50% 15%",
             transition: "background-color 900ms ease-in-out",
             "@media (prefers-reduced-motion: reduce)": {
-              transition: "background-color 200ms ease-in-out",
+              'html:not([data-home-motion="full"]) &': {
+                transition: "background-color 200ms ease-in-out",
+              },
             },
           }}
         >
@@ -498,7 +502,9 @@ export function MultiCompanyWalletStack({
                     borderRadius: "999px",
                     bgcolor: "#FFFFFF",
                     transition: "width 240ms ease",
-                    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+                    "@media (prefers-reduced-motion: reduce)": {
+                      'html:not([data-home-motion="full"]) &': { transition: "none" },
+                    },
                   }}
                 />
               </Box>
