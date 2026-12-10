@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getServerCoreApiBaseUrl } from "@/config/serverCoreApi";
+import { getWalletLinesFromCore } from "@/features/home/server/coreWalletLines";
 
 import {
   isNonEmptyString,
@@ -206,8 +207,9 @@ export async function getMobilePaymentOptionsFromCore(
 export async function getMobilePaymentAccessStatusFromCore(
   accessToken: string,
   signal: AbortSignal,
+  lineaId?: string,
 ): Promise<MobilePaymentAccessStatus> {
-  const response = await requestCore("/api/impulsate-movil/resumen", {
+  const response = await requestCore(`/api/impulsate-movil/resumen${lineaId ? `?lineaId=${encodeURIComponent(lineaId)}` : ""}`, {
     accessToken,
     signal,
   });
@@ -220,11 +222,19 @@ export async function getMobilePaymentAccessStatusFromCore(
 export async function getMobilePaymentContextFromCore(
   accessToken: string,
   signal: AbortSignal,
+  requestedLineId?: string | null,
 ): Promise<MobilePaymentContext> {
+  const lines = await getWalletLinesFromCore(accessToken, signal);
+  const selectedLine = requestedLineId
+    ? lines.find((line) => line.lineaId === requestedLineId)
+    : lines.length === 1 ? lines[0] : null;
+  if (lines.length > 1 && !requestedLineId) throw new CoreMobilePaymentError("http", 409, "Selecciona una línea para continuar.");
+  if (requestedLineId && !selectedLine) throw new CoreMobilePaymentError("http", 400, "La línea seleccionada no está disponible.");
+  const lineQuery = selectedLine ? `?lineaId=${encodeURIComponent(selectedLine.lineaId)}` : "";
   const [options, balanceResponse, summaryResponse] = await Promise.all([
     getMobilePaymentOptionsFromCore(accessToken, signal),
-    requestCore("/api/impulsate-movil/balance", { accessToken, signal }),
-    requestCore("/api/impulsate-movil/resumen", { accessToken, signal }),
+    requestCore(`/api/impulsate-movil/balance${lineQuery}`, { accessToken, signal }),
+    requestCore(`/api/impulsate-movil/resumen${lineQuery}`, { accessToken, signal }),
   ]);
   const [balanceBody, summaryBody] = await Promise.all([
     readJson(balanceResponse),
@@ -242,16 +252,20 @@ export async function getMobilePaymentContextFromCore(
     availableBs: balance.availableBs,
     accessStatus: summary.accessStatus,
     isTcp: summary.isTcp,
+    lineaId: selectedLine?.lineaId ?? null,
+    brandId: selectedLine?.brandId ?? "default",
   };
 }
 
 export async function assertMobilePaymentAccessWithCore(
   accessToken: string,
   signal: AbortSignal,
+  lineaId?: string,
 ): Promise<void> {
   const accessStatus = await getMobilePaymentAccessStatusFromCore(
     accessToken,
     signal,
+    lineaId,
   );
 
   if (accessStatus !== "active") {

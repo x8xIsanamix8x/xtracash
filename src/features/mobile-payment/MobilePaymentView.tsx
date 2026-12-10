@@ -35,6 +35,8 @@ import {
 import { BrandLogo } from "@/components/BrandLogo";
 import { sessionExpiredUrl } from "@/lib/accessNotificationNavigation";
 import { useBrandTheme } from "@/theme/BrandThemeProvider";
+import { getWalletLines } from "@/features/home/services/newBusinessHome";
+import type { WalletCompanyLine } from "@/features/home/walletLines";
 import {
   getMobilePaymentRestrictionMessage,
   isMobilePaymentAccessAllowed,
@@ -92,7 +94,7 @@ import type {
 } from "./types";
 import { validateDetails } from "./validation";
 
-type PaymentContextStatus = "loading" | "ready" | "preview" | "error";
+type PaymentContextStatus = "loading" | "ready" | "preview" | "error" | "select-line";
 
 const enableLocalPreview = process.env.NODE_ENV === "development";
 
@@ -186,6 +188,9 @@ export function MobilePaymentView() {
   const [accessStatus, setAccessStatus] =
     useState<MobilePaymentAccessStatus>("active");
   const [isTcp, setIsTcp] = useState(false);
+  const [paymentLineId, setPaymentLineId] = useState<string | null>(null);
+  const [paymentBrandId, setPaymentBrandId] = useState<string>("default");
+  const [selectableLines, setSelectableLines] = useState<readonly WalletCompanyLine[]>([]);
   const [banks, setBanks] = useState<readonly Bank[]>([]);
   const [detailsErrors, setDetailsErrors] = useState<DetailsErrors>({});
   const [focusField, setFocusField] = useState<DetailsField | null>(null);
@@ -278,7 +283,18 @@ export function MobilePaymentView() {
 
     void (async () => {
       try {
-        const paymentContext = await getMobilePaymentContext(controller.signal);
+        let requestedLineId = new URLSearchParams(window.location.search).get("lineaId");
+        if (!requestedLineId) {
+          const lines = await getWalletLines(controller.signal);
+          if (controller.signal.aborted) return;
+          if (lines.length > 1) {
+            setSelectableLines(lines);
+            setContextStatus("select-line");
+            return;
+          }
+          requestedLineId = lines[0]?.lineaId ?? null;
+        }
+        const paymentContext = await getMobilePaymentContext(controller.signal, requestedLineId);
         if (controller.signal.aborted) return;
 
         const nextAvailableMinorUnits = parseAmountToMinorUnits(
@@ -294,7 +310,9 @@ export function MobilePaymentView() {
         setAvailableLabel(formatBsAmount(paymentContext.availableBs));
         setAccessStatus(paymentContext.accessStatus);
         setIsTcp(paymentContext.isTcp);
-        if (paymentContext.isTcp) setBrandId("la-mundial");
+        setPaymentLineId(paymentContext.lineaId);
+        setPaymentBrandId(paymentContext.brandId);
+        setBrandId(paymentContext.brandId);
         setBanks(paymentContext.banks);
         setDirectoryEntries(paymentContext.contacts);
         setDirectoryStatus(paymentContext.contacts.length > 0 ? "ready" : "empty");
@@ -617,6 +635,7 @@ export function MobilePaymentView() {
     void initiateMobilePayment(
       {
         amountMinorUnits: validation.amountMinorUnits,
+        ...(paymentLineId ? { lineaId: paymentLineId } : {}),
         concept: purpose.concept,
         iconId: purpose.iconId,
         recipient: resolvedRecipient,
@@ -690,7 +709,7 @@ export function MobilePaymentView() {
     setIsConfirming(true);
     setLineError("");
 
-    void confirmMobilePayment(initiatedPayment.operationId, controller.signal)
+    void confirmMobilePayment(initiatedPayment.operationId, controller.signal, paymentLineId)
       .then((confirmation) => {
         if (controller.signal.aborted) return;
         const status = confirmation.isPending
@@ -887,6 +906,13 @@ export function MobilePaymentView() {
       );
     }
 
+    if (contextStatus === "select-line") {
+      return <Stack spacing={2} sx={{ p: 2 }}>
+        <Typography component="h1" variant="h6">Selecciona la línea para este pago</Typography>
+        {selectableLines.map((line) => <Button key={line.lineaId} onClick={() => window.location.assign(`/mobile-payment?lineaId=${encodeURIComponent(line.lineaId)}`)} type="button" variant="outlined">{line.empresa.nombre}</Button>)}
+      </Stack>;
+    }
+
     if (contextStatus === "error") {
       return (
         <Stack spacing={2} sx={{ flex: 1, alignItems: "center", justifyContent: "center", textAlign: "center" }}>
@@ -963,6 +989,7 @@ export function MobilePaymentView() {
           recipient={reviewRecipient}
           totalLabel={formatBsAmount(initiatedPayment.totalBs)}
           receivedLabel={tcpReceivedLabel(initiatedPayment)}
+          isLaMundial={paymentBrandId === "la-mundial"}
         />
       );
     }

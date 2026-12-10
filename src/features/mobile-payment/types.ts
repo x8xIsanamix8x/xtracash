@@ -148,6 +148,7 @@ export type TransferResult = Readonly<{
 }>;
 
 export type InitiatePaymentRequest = Readonly<{
+  lineaId?: string;
   amountMinorUnits: number;
   concept: string;
   iconId: PaymentIconId | null;
@@ -160,6 +161,8 @@ export type MobilePaymentOptions = Readonly<{
 }>;
 
 export type MobilePaymentContext = MobilePaymentOptions & Readonly<{
+  lineaId: string | null;
+  brandId: "default" | "la-mundial" | "caja-de-ahorro" | "bovem-capital";
   availableBs: string;
   accessStatus: MobilePaymentAccessStatus;
   isTcp: boolean;

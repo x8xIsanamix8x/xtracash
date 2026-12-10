@@ -27,7 +27,7 @@ const contextPayload = {
 };
 
 test("valida el saldo y estado del contexto de Pago Móvil", () => {
-  assert.deepEqual(parseMobilePaymentContext(contextPayload), contextPayload);
+  assert.deepEqual(parseMobilePaymentContext(contextPayload), { ...contextPayload, lineaId: null, brandId: "default" });
 
   for (const accessStatus of ["suspended", "blocked"]) {
     assert.equal(
@@ -35,6 +35,12 @@ test("valida el saldo y estado del contexto de Pago Móvil", () => {
       accessStatus,
     );
   }
+});
+
+test("conserva la identidad de La Mundial por línea y no confunde TCP con empresa", () => {
+  const lineaId = "01a053c5-8c3e-737c-a1b8-79a1a537288d";
+  assert.equal(parseMobilePaymentContext({ ...contextPayload, lineaId, brandId: "la-mundial" })?.brandId, "la-mundial");
+  assert.equal(parseMobilePaymentContext({ ...contextPayload, isTcp: true, brandId: "bovem-capital" })?.brandId, "bovem-capital");
 });
 
 test("rechaza importes y estados no documentados", () => {
