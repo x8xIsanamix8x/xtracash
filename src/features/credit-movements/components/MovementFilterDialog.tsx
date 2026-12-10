@@ -5,6 +5,7 @@ import CloseRounded from "@mui/icons-material/CloseRounded";
 import {
   Box,
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
@@ -22,6 +23,9 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import type { SlideProps } from "@mui/material/Slide";
+import { ShoppingBagRounded } from "@mui/icons-material";
+import { PaymentPurposeIcon } from "@/features/payment-purpose/PaymentPurposeIcon";
+import { normalizePaymentIconId } from "@/features/mobile-payment/paymentPurpose";
 
 import {
   movementStatusFilterOptions,
@@ -34,6 +38,9 @@ import type {
 } from "../types";
 
 type MovementFilterDialogProps = Readonly<{
+  categories: readonly { key: string; name: string }[];
+  selectedCategories: readonly string[];
+  onCategoriesChange: (categories: readonly string[]) => void;
   pendingFilters: CreditMovementFilters;
   open: boolean;
   onApply: () => void;
@@ -47,6 +54,9 @@ function FilterTransition(props: SlideProps) {
 }
 
 export function MovementFilterDialog({
+  categories,
+  selectedCategories,
+  onCategoriesChange,
   pendingFilters,
   open,
   onApply,
@@ -129,6 +139,15 @@ export function MovementFilterDialog({
                 />
               ))}
             </RadioGroup>
+          </FormControl>
+          <Divider />
+          <FormControl fullWidth disabled={pendingFilters.type === "REPORTE_PAGO"}>
+            <FormLabel sx={{ color: "secondary.main", fontWeight: 700 }}>Categoría</FormLabel>
+            <FormControlLabel sx={{ minHeight: 48, mx: 0, px: 1, borderRadius: 2 }} control={<Checkbox checked={selectedCategories.length === 0} onChange={() => onCategoriesChange([])} />} label="Todas" />
+            {categories.map(({ key, name }) => {
+              const icon = normalizePaymentIconId(key);
+              return <FormControlLabel key={key} sx={{ minHeight: 48, mx: 0, px: 1, borderRadius: 2 }} control={<Checkbox checked={selectedCategories.includes(key)} onChange={() => onCategoriesChange(selectedCategories.includes(key) ? selectedCategories.filter((item) => item !== key) : [...selectedCategories, key])} />} label={<Stack direction="row" spacing={1} sx={{ alignItems: "center" }}><Box role="img" aria-label={`Consumo, ${name}`}>{icon ? <PaymentPurposeIcon iconId={icon} /> : <ShoppingBagRounded fontSize="small" />}</Box><span>{name}</span></Stack>} />;
+            })}
           </FormControl>
 
           <Divider sx={isMarketplace ? { borderColor: "rgba(16,16,68,.35)" } : undefined} />
