@@ -104,9 +104,13 @@ function parsedOrThrow<T>(value: T | null): T {
 export async function getInstallmentsFromCore(
   accessToken: string,
   signal: AbortSignal,
+  lineaId?: string | null,
 ): Promise<InstallmentsOverview> {
   // SPEC-10: el cronograma completo de `/financiamientos` es la única fuente (ya no se pide `/cuotas`).
-  const response = await requestCore("/api/impulsate-movil/financiamientos", { accessToken, signal });
+  const endpoint = lineaId
+    ? `/api/impulsate-movil/financiamientos?lineaId=${encodeURIComponent(lineaId)}`
+    : "/api/impulsate-movil/financiamientos";
+  const response = await requestCore(endpoint, { accessToken, signal });
   return toInstallmentsOverview(parsedOrThrow(parseCoreFinancings(await readOk(response))));
 }
 

@@ -151,8 +151,9 @@ function useCachedResource<T>(key: string, fetcher: Fetcher): CachedResource<T> 
   return { status: "ready", data: entry.data as T, retry };
 }
 
-export function useInstallmentsOverview(): CachedResource<InstallmentsOverview> {
-  return useCachedResource<InstallmentsOverview>(overviewKey, getInstallments);
+export function useInstallmentsOverview(lineaId?: string | null): CachedResource<InstallmentsOverview> {
+  const fetcher = useCallback((signal: AbortSignal) => getInstallments(signal, lineaId), [lineaId]);
+  return useCachedResource<InstallmentsOverview>(lineaId ? `${overviewKey}:${lineaId}` : overviewKey, fetcher);
 }
 
 export function useConsumptionDetail(consumptionId: string): CachedResource<ConsumptionDetail> {

@@ -116,9 +116,9 @@ function parsedOrThrow<T>(value: T | null): T {
   return value;
 }
 
-export async function getInstallments(signal: AbortSignal): Promise<InstallmentsOverview> {
+export async function getInstallments(signal: AbortSignal, lineaId?: string | null): Promise<InstallmentsOverview> {
   return parsedOrThrow(parseInstallmentsOverview(
-    await request("/api/installments", {}, signal),
+    await request(lineaId ? `/api/installments?lineaId=${encodeURIComponent(lineaId)}` : "/api/installments", {}, signal),
   ));
 }
 
