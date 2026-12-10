@@ -10,7 +10,7 @@ import {
 import { Button, Skeleton, Stack } from "@mui/material";
 import { darken } from "@mui/material/styles";
 
-import { isValidLineId, readActiveLineId, writeActiveLineId } from "@/features/home/activeLineStorage";
+import { isValidLineId, readActiveLineId, readActiveLineIsTcp, writeActiveLineId } from "@/features/home/activeLineStorage";
 import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { getCaracasCalendarDate } from "./calendarDate";
@@ -142,7 +142,8 @@ function InstallmentsCalendarPanel({
   } as const;
 
   const [today] = useState(() => getCaracasCalendarDate());
-  const allowPartialMora = variant === "standard" && brandId === "la-mundial";
+  const allowPartialMora = variant === "standard"
+    && (readActiveLineIsTcp() || brandId === "la-mundial");
   const entries = useMemo(
     () => createCalendarEntries(schedules, today, { allowPartialMora }),
     [schedules, today, allowPartialMora],

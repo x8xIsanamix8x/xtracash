@@ -32,7 +32,7 @@ import {
   type WalletCompanyLine,
 } from "./walletLines";
 import { getTimeGreeting } from "./timeGreeting";
-import { readActiveLineId, writeActiveLineId } from "./activeLineStorage";
+import { readActiveLineId, writeActiveLineId, writeActiveLineServiceType } from "./activeLineStorage";
 import { canAccessMarketplace } from "./marketplaceAccess";
 import type { OnboardingMasterProgress } from "./types";
 
@@ -66,6 +66,7 @@ export function HomeView() {
     switchControllerRef.current?.abort();
     setActiveLineId(lineaId);
     writeActiveLineId(lineaId);
+    writeActiveLineServiceType(selected.empresa.tipoServicio);
     setBrandId(selected.brandId);
 
     const cached = summaryCacheRef.current.get(lineaId);
@@ -213,6 +214,7 @@ export function HomeView() {
           const initialLine = (storedId ? lines.find((line) => line.lineaId === storedId) : null) ?? lines[0];
           setActiveLineId(initialLine.lineaId);
           writeActiveLineId(initialLine.lineaId);
+          writeActiveLineServiceType(initialLine.empresa.tipoServicio);
           setBrandId(initialLine.brandId);
           void getNewBusinessHomeData(controller.signal, initialLine.lineaId)
             .then((lineData) => {
@@ -231,6 +233,7 @@ export function HomeView() {
           return;
         }
         writeActiveLineId(lines.length === 1 ? lines[0].lineaId : null);
+        writeActiveLineServiceType(lines.length === 1 ? lines[0].empresa.tipoServicio : (defaultData.serviceType ?? null));
         const resolvedBrand = lines.length === 1 ? lines[0].brandId : (defaultData.brand ?? "default");
         setBrandId(resolvedBrand);
         setHomeViewModel(createNewBusinessHomeViewModel(defaultData));

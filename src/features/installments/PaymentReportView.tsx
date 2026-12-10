@@ -12,6 +12,7 @@ import { APP_BOTTOM_NAVIGATION_HEIGHT } from "@/components/AppBottomNavigation";
 import { WalletAmount, WalletReportForm } from "@/features/marketplace/components/WalletInitialPayment";
 import type { WalletReport } from "@/features/marketplace/components/WalletInitialPayment";
 import { formatUsdt } from "@/features/marketplace/paymentPresentation";
+import { readActiveLineIsTcp } from "@/features/home/activeLineStorage";
 import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import { getCaracasCalendarDate } from "./calendarDate";
 import {
@@ -213,7 +214,7 @@ export function PaymentReportView({
     notFound();
   }
 
-  const allowPartialAmount = todayQuote !== null && supportsPartialAmountOption(brandId, todayQuote);
+  const allowPartialAmount = todayQuote !== null && supportsPartialAmountOption(brandId, todayQuote, readActiveLineIsTcp());
   const choices = todayQuote ? createPaymentChoices(todayQuote, { allowPartialAmount }) : null;
   const selection = choices
     ? normalizePaymentSelection(choices, requestedSelection ?? paymentSelections[consumptionId])

@@ -997,7 +997,7 @@ export function MobilePaymentView() {
           recipient={reviewRecipient}
           totalLabel={formatBsAmount(initiatedPayment.totalBs)}
           receivedLabel={tcpReceivedLabel(initiatedPayment)}
-          isLaMundial={paymentBrandId === "la-mundial"}
+          isLaMundial={isTcp || paymentBrandId === "la-mundial"}
         />
       );
     }
