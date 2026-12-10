@@ -94,6 +94,7 @@ export function MultiCompanyWalletStack({
   onSelectLine,
 }: MultiCompanyWalletStackProps) {
   const [isVisible, setIsVisible] = useState(true);
+  const [hasChangedCompany, setHasChangedCompany] = useState(false);
 
   const activeIndex = Math.max(
     0,
@@ -110,7 +111,8 @@ export function MultiCompanyWalletStack({
     : 0;
   const dueDateLabel = formatShortDate(activeLine.fechaLimite);
   const isReportAction = balance.primaryAction === "reportInstallment";
-  const ctaHref = isReportAction ? "/installments" : "/mobile-payment";
+  const selectedLineQuery = `?lineaId=${encodeURIComponent(activeLine.lineaId)}`;
+  const ctaHref = `${isReportAction ? "/installments" : "/mobile-payment"}${selectedLineQuery}`;
   const ctaLabel = isReportAction ? balance.primaryActionLabel : "Usar mi disponible";
 
   return (
@@ -180,7 +182,10 @@ export function MultiCompanyWalletStack({
               key={line.lineaId}
               component="button"
               type="button"
-              onClick={() => onSelectLine(line.lineaId)}
+              onClick={() => {
+                setHasChangedCompany(true);
+                onSelectLine(line.lineaId);
+              }}
               aria-label={`Línea ${line.empresa.nombre}, ${index + 1} de ${lines.length}, disponible ${formatWalletBs(line.disponible.bs)}`}
               sx={{
                 all: "unset",
@@ -277,6 +282,7 @@ export function MultiCompanyWalletStack({
 
         {/* Tarjeta activa al frente */}
         <Box
+          key={activeLine.lineaId}
           aria-live="polite"
           sx={{
             position: "relative",
@@ -288,6 +294,16 @@ export function MultiCompanyWalletStack({
             px: "20px",
             py: "16px",
             boxShadow: "0 12px 16px rgba(14, 21, 64, 0.14)",
+            animation: hasChangedCompany
+              ? "wallet-card-settle 300ms cubic-bezier(0.22, 1, 0.36, 1) both"
+              : "none",
+            "@keyframes wallet-card-settle": {
+              from: { transform: "translateY(-14px)" },
+              to: { transform: "translateY(0)" },
+            },
+            "@media (prefers-reduced-motion: reduce)": {
+              animation: "none",
+            },
           }}
         >
           <Stack spacing="10px">
@@ -416,7 +432,7 @@ export function MultiCompanyWalletStack({
               </Stack>
               <Button
                 component={Link}
-                href="/installments"
+                href={`/installments${selectedLineQuery}`}
                 size="small"
                 endIcon={<ChevronRightRounded sx={{ fontSize: 14, ml: -0.5 }} />}
                 sx={{

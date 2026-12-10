@@ -25,11 +25,13 @@ import { alpha } from "@mui/material/styles";
 import { BrandLogo } from "@/components/BrandLogo";
 import { PrimaryFinancialCard } from "@/components/PrimaryFinancialCard";
 import { useBrandTheme } from "@/theme/BrandThemeProvider";
+import { brandThemes } from "@/theme/brands";
 import emptyConsumptionsImage from "../../../../public/home/empty-consumptions.png";
 import type { HomeDashboardViewModel } from "../newBusinessTypes";
 import { ConsumptionCard } from "./ConsumptionCard";
 import { MarketplacePromo } from "./MarketplacePromo";
 import { formatWalletBs, MultiCompanyWalletStack } from "./MultiCompanyWalletStack";
+import { WalletDebtSummary } from "./WalletDebtSummary";
 import type { WalletCompanyLine } from "../walletLines";
 
 type NewBusinessHomeDashboardProps = Readonly<{
@@ -368,7 +370,7 @@ function ConsumptionsSection({
       <Stack
         direction="row"
         spacing={1}
-        sx={{ mb: 1.5, alignItems: "center", justifyContent: "space-between" }}
+        sx={{ mb: 1.5, minHeight: 48, alignItems: "center", justifyContent: "space-between" }}
       >
         <Typography
           component="h2"
@@ -376,6 +378,11 @@ function ConsumptionsSection({
           sx={{
             color: brand.color.navy,
             fontSize: companyName ? "1.03125rem" : "1.25rem",
+            fontFamily: companyName ? brandThemes.default.fontFamily : brand.fontFamily,
+            lineHeight: 1.3,
+            minHeight: companyName ? "2.6em" : undefined,
+            display: "flex",
+            alignItems: "center",
             fontWeight: 700,
             letterSpacing: "-0.02em",
           }}
@@ -402,7 +409,7 @@ function ConsumptionsSection({
       {isLoading ? (
         <Box
           sx={{
-            height: 112,
+            height: companyName ? 320 : 112,
             borderRadius: `${brand.radius.card}px`,
             bgcolor: brand.color.neutralSurface,
             opacity: 0.7,
@@ -419,7 +426,7 @@ function ConsumptionsSection({
             boxShadow: "none",
           }}
         >
-          <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
+          <CardContent sx={{ p: 2.5, minHeight: companyName ? 320 : undefined, "&:last-child": { pb: 2.5 } }}>
             <Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center" }}>
               <Image
                 alt=""
@@ -432,10 +439,10 @@ function ConsumptionsSection({
                   objectFit: "contain",
                 }}
               />
-              <Typography sx={{ color: brand.color.navy, fontWeight: 700 }}>
+              <Typography sx={{ color: brand.color.navy, fontWeight: 700, fontFamily: companyName ? brandThemes.default.fontFamily : brand.fontFamily, fontSize: "1rem", lineHeight: 1.35, minHeight: "2.7em" }}>
                 Aún no tienes movimientos ni cuotas ejecutadas.
               </Typography>
-              <Typography sx={{ color: brand.color.neutral }}>
+              <Typography sx={{ color: brand.color.neutral, fontFamily: companyName ? brandThemes.default.fontFamily : brand.fontFamily, fontSize: "0.875rem", lineHeight: 1.5 }}>
                 Cuando uses tu disponible, podrás consultar aquí tus consumos, cuotas y próximos pagos.
               </Typography>
             </Stack>
@@ -590,6 +597,7 @@ export function NewBusinessHomeDashboard({
       ) : (
         <BalanceCard balance={viewModel.balance} lineaId={activeLineId} />
       )}
+      {!isWalletExpanded && activeLine && <WalletDebtSummary line={activeLine} />}
       {!isWalletExpanded && showMarketplacePromo && <MarketplacePromo />}
       {!isWalletExpanded && viewModel.notice && !isMultiCompany && (
         <AttentionNotice
