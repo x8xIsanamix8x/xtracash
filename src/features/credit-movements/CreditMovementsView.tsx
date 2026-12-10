@@ -50,6 +50,7 @@ import type {
   CreditMovementQuery,
   CreditMovementsPage,
 } from "./types";
+import { isValidLineId, readActiveLineId, writeActiveLineId } from "../home/activeLineStorage";
 import { canAccessMarketplace } from "../home/marketplaceAccess";
 
 const PAGE_SIZE = 20;
@@ -66,11 +67,13 @@ function createQuery(
   filters: CreditMovementFilters,
   page: number,
   searchQuery?: string,
+  lineaId?: string | null,
 ): CreditMovementQuery {
   return {
     ...(filters.type === "all" ? {} : { type: filters.type }),
     ...(filters.status === "all" ? {} : { status: filters.status }),
     ...(searchQuery?.trim() ? { q: searchQuery.trim() } : {}),
+    ...(isValidLineId(lineaId) ? { lineaId } : {}),
     page,
     size: PAGE_SIZE,
   };
@@ -116,10 +119,20 @@ function mergeMovements(
   return merged;
 }
 
-export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant?: "standard" | "marketplace" }>) {
+export function CreditMovementsView({
+  variant = "standard",
+  lineaId = null,
+}: Readonly<{ variant?: "standard" | "marketplace"; lineaId?: string | null }>) {
   const router = useRouter();
   const { brand } = useBrandTheme();
   const isMarketplace = variant === "marketplace";
+  const [resolvedLineId] = useState<string | null>(() => {
+    if (isValidLineId(lineaId)) {
+      writeActiveLineId(lineaId);
+      return lineaId;
+    }
+    return readActiveLineId();
+  });
   const titleRef = useRef<HTMLHeadingElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const dataRef = useRef<CreditMovementsPage | null>(null);
@@ -159,7 +172,7 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
     requestIdRef.current = requestId;
     requestRef.current = { controller, id: requestId };
 
-    void getCreditMovements(createQuery(nextFilters, page, searchQuery), controller.signal)
+    void getCreditMovements(createQuery(nextFilters, page, searchQuery, resolvedLineId), controller.signal)
       .then((nextPage) => {
         if (requestRef.current?.id !== requestId) return;
 
@@ -221,7 +234,7 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
           setIsLoadingMore(false);
         }
       });
-  }, [router]);
+  }, [resolvedLineId, router]);
 
   useEffect(() => {
     const animationFrame = window.requestAnimationFrame(() => {

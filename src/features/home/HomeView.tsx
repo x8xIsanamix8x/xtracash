@@ -32,6 +32,7 @@ import {
   type WalletCompanyLine,
 } from "./walletLines";
 import { getTimeGreeting } from "./timeGreeting";
+import { readActiveLineId, writeActiveLineId } from "./activeLineStorage";
 import { canAccessMarketplace } from "./marketplaceAccess";
 import type { OnboardingMasterProgress } from "./types";
 
@@ -63,6 +64,7 @@ export function HomeView() {
     if (!selected) return;
 
     setActiveLineId(lineaId);
+    writeActiveLineId(lineaId);
     setBrandId(selected.brandId);
 
     const cached = summaryCacheRef.current.get(lineaId);
@@ -207,13 +209,15 @@ export function HomeView() {
         if (controller.signal.aborted) return;
         setWalletLines(lines);
         if (lines.length > 1) {
-          const firstLine = lines[0];
-          setActiveLineId(firstLine.lineaId);
-          setBrandId(firstLine.brandId);
-          void getNewBusinessHomeData(controller.signal, firstLine.lineaId)
+          const storedId = readActiveLineId();
+          const initialLine = (storedId ? lines.find((line) => line.lineaId === storedId) : null) ?? lines[0];
+          setActiveLineId(initialLine.lineaId);
+          writeActiveLineId(initialLine.lineaId);
+          setBrandId(initialLine.brandId);
+          void getNewBusinessHomeData(controller.signal, initialLine.lineaId)
             .then((lineData) => {
               if (controller.signal.aborted) return;
-              summaryCacheRef.current.set(firstLine.lineaId, lineData);
+              summaryCacheRef.current.set(initialLine.lineaId, lineData);
               setHomeViewModel(createNewBusinessHomeViewModel(lineData));
               setSummaryState("ready");
               setIsSummaryLoaded(true);
@@ -226,6 +230,7 @@ export function HomeView() {
             });
           return;
         }
+        writeActiveLineId(lines.length === 1 ? lines[0].lineaId : null);
         const resolvedBrand = lines.length === 1 ? lines[0].brandId : (defaultData.brand ?? "default");
         setBrandId(resolvedBrand);
         setHomeViewModel(createNewBusinessHomeViewModel(defaultData));

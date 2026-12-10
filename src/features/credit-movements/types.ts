@@ -44,6 +44,7 @@ export type CreditMovementQuery = Readonly<{
   from?: string;
   to?: string;
   q?: string;
+  lineaId?: string;
   page: number;
   size: number;
 }>;
