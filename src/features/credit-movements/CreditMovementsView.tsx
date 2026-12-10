@@ -33,6 +33,9 @@ import {
 } from "./components/CreditMovementsState";
 import { MovementFilterDialog } from "./components/MovementFilterDialog";
 import { MovementList } from "./components/MovementList";
+import { CategoryMovementList } from "./components/CategoryMovementList";
+import { groupLoadedMovementsByCategory, movementCategory } from "./categoryGrouping";
+import { getPaymentIconLabel, normalizePaymentIconId } from "@/features/mobile-payment/paymentPurpose";
 import {
   createMovementGroups,
   getMovementFilterLabel,
@@ -50,6 +53,10 @@ import type {
 import { canAccessMarketplace } from "../home/marketplaceAccess";
 
 const PAGE_SIZE = 20;
+const resolveCategory = (icon: string | undefined) => {
+  const id = normalizePaymentIconId(icon);
+  return id ? { key: id, name: getPaymentIconLabel(id) } : null;
+};
 const initialFilters: CreditMovementFilters = {
   type: "all",
   status: "all",
@@ -129,6 +136,9 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
     initialFilters,
   );
   const [search, setSearch] = useState("");
+  const [groupBy, setGroupBy] = useState<"date" | "category">("date");
+  const [selectedCategories, setSelectedCategories] = useState<readonly string[]>([]);
+  const [pendingCategories, setPendingCategories] = useState<readonly string[]>([]);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState(false);
@@ -264,22 +274,43 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
   }, [filters, isMarketplace, marketplaceAccess, requestPage, search]);
 
   const normalizedSearch = normalizeSearchText(search);
+  const availableCategories = useMemo(() => {
+    const categories = new Map<string, string>();
+    for (const movement of data?.movements ?? []) {
+      if (movement.type !== "CONSUMO") continue;
+      const category = movementCategory(movement, resolveCategory);
+      categories.set(category.key, category.name);
+    }
+    return [...categories].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name, "es-VE"));
+  }, [data]);
   const filteredMovements = useMemo(
     () => (data?.movements ?? []).filter((movement) => (
       movementMatchesSearch(movement, normalizedSearch)
+      && (selectedCategories.length === 0 || (movement.type === "CONSUMO" && selectedCategories.includes(movementCategory(movement, resolveCategory).key)))
     )),
-    [data, normalizedSearch],
+    [data, normalizedSearch, selectedCategories],
   );
+  const categoryGroups = useMemo(() => groupLoadedMovementsByCategory(filteredMovements, resolveCategory), [filteredMovements]);
   const groups = useMemo(
     () => createMovementGroups(filteredMovements),
     [filteredMovements],
   );
   const isFiltered = filters.type !== "all"
     || filters.status !== "all"
+    || selectedCategories.length > 0
     || Boolean(normalizedSearch);
   const hasMore = data !== null
     && data.movements.length < data.total
     && !paginationExhausted;
+  const activeFilterCount = Number(filters.type !== "all") + Number(filters.status !== "all") + selectedCategories.length;
+  const clearFilters = () => {
+    setSelectedCategories([]);
+    setFilters(initialFilters);
+    setSearch("");
+    setStatus("loading");
+    dataRef.current = null;
+    requestPage(0, initialFilters, "replace");
+  };
 
   const retry = () => {
     dataRef.current = null;
@@ -292,11 +323,13 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
 
   const openFilter = () => {
     setPendingFilters(filters);
+    setPendingCategories(selectedCategories);
     setIsFilterOpen(true);
   };
 
   const applyFilters = () => {
     setIsFilterOpen(false);
+    setSelectedCategories(pendingFilters.type === "REPORTE_PAGO" ? [] : pendingCategories);
     if (
       pendingFilters.type === filters.type
       && pendingFilters.status === filters.status
@@ -418,9 +451,9 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
                     sx={isMarketplace ? { minWidth: 58, width: 58, bgcolor: "#fff", color: "primary.main", borderRadius: "12px" } : { minWidth: { sm: 132 }, flexShrink: 0 }}
                     type="button"
                     variant={isMarketplace ? "outlined" : "contained"}
-                    aria-label="Filtrar movimientos"
+                    aria-label={`Filtrar movimientos${activeFilterCount ? `, ${activeFilterCount} activos` : ""}`}
                   >
-                    {isMarketplace ? <TuneRounded /> : "Filtrar"}
+                    {isMarketplace ? <TuneRounded /> : `Filtrar${activeFilterCount ? ` (${activeFilterCount})` : ""}`}
                   </Button>
                 </Stack>
                 {!isMarketplace && <Stack
@@ -450,7 +483,17 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
                     </Button>
                   ))}
                 </Stack>}
-                <MovementList groups={groups} isFiltered={isFiltered} variant={variant} />
+                <Stack direction="row" spacing={1} sx={{ mb: 1.5, alignItems: "center" }}>
+                  <Typography component="label" htmlFor="movement-group-by" variant="body2">Agrupar por</Typography>
+                  <Box component="select" id="movement-group-by" value={groupBy} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setGroupBy(event.target.value as "date" | "category")} sx={{ p: 0.8, borderRadius: 1, border: "1px solid #DADAE4", bgcolor: "#fff" }}>
+                    <option value="date">Fecha</option><option value="category">Categoría</option>
+                  </Box>
+                </Stack>
+                {selectedCategories.length > 0 && <Stack direction="row" useFlexGap sx={{ gap: 0.5, flexWrap: "wrap", mb: 1.5 }}>
+                  {selectedCategories.map((key) => <Button key={key} size="small" variant="outlined" onClick={() => setSelectedCategories((current) => current.filter((item) => item !== key))}>{availableCategories.find((category) => category.key === key)?.name ?? key} ×</Button>)}
+                  <Button size="small" onClick={() => setSelectedCategories([])}>Limpiar filtros</Button>
+                </Stack>}
+                {groupBy === "category" ? <CategoryMovementList groups={categoryGroups} hasMore={hasMore} onClear={clearFilters} /> : <MovementList groups={groups} isFiltered={isFiltered} variant={variant} />}
 
                 {hasMore && (
                   <Box
@@ -522,6 +565,9 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
         onClose={() => setIsFilterOpen(false)}
         open={isFilterOpen}
         pendingFilters={pendingFilters}
+        categories={availableCategories}
+        selectedCategories={pendingCategories}
+        onCategoriesChange={setPendingCategories}
         variant={variant}
       />
     </Box>
