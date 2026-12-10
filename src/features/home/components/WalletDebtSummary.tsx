@@ -51,9 +51,9 @@ export function WalletDebtSummary({ line }: Readonly<{ line: WalletCompanyLine }
         <Typography sx={{ color: "#72727D", fontSize: "0.8125rem", fontFamily: "inherit" }}>
           USD {formatAmount(line.pagoMinimo.usd)}
         </Typography>
-        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", alignSelf: "flex-start", mt: 0.5, px: 1, py: 0.5, borderRadius: "999px", bgcolor: overdue ? "#FFF0E8" : "#EBF5F0", color: overdue ? "#D65424" : "#08755C" }}>
-          <CalendarMonthRounded aria-hidden="true" sx={{ fontSize: 16 }} />
-          <Typography sx={{ fontSize: "0.75rem", fontWeight: 700, lineHeight: 1.2, fontFamily: "inherit", whiteSpace: "nowrap" }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", alignSelf: "flex-start", maxWidth: "100%", mt: 0.5, px: 1, py: 0.5, borderRadius: "999px", bgcolor: overdue ? "#FFF0E8" : "#EBF5F0", color: overdue ? "#D65424" : "#08755C" }}>
+          <CalendarMonthRounded aria-hidden="true" sx={{ fontSize: 16, flexShrink: 0 }} />
+          <Typography sx={{ fontSize: "0.75rem", fontWeight: 700, lineHeight: 1.2, fontFamily: "inherit", whiteSpace: "normal" }}>
             {paymentStatus}
           </Typography>
         </Stack>

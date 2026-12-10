@@ -63,6 +63,7 @@ export function HomeView() {
     const selected = walletLines.find((line) => line.lineaId === lineaId);
     if (!selected) return;
 
+    switchControllerRef.current?.abort();
     setActiveLineId(lineaId);
     writeActiveLineId(lineaId);
     setBrandId(selected.brandId);
@@ -84,7 +85,6 @@ export function HomeView() {
       return;
     }
 
-    switchControllerRef.current?.abort();
     const controller = new AbortController();
     switchControllerRef.current = controller;
     setIsSwitchingLine(true);
@@ -286,6 +286,18 @@ export function HomeView() {
         minHeight: "100dvh",
         fontFamily: isMultiCompanyWallet ? brandThemes.default.fontFamily : brand.fontFamily,
         bgcolor: brand.color.surfaceTint,
+        ...(isMultiCompanyWallet && {
+          transition: "background-color 900ms ease-in-out",
+          "& :is(.MuiTypography-root, .MuiButtonBase-root, .MuiSvgIcon-root, .MuiPaper-root, .MuiBottomNavigation-root)": {
+            transition: "background-color 900ms ease-in-out, color 650ms ease-in-out, border-color 900ms ease-in-out, box-shadow 900ms ease-in-out",
+          },
+          "@media (prefers-reduced-motion: reduce)": {
+            transition: "background-color 200ms ease-in-out",
+            "& :is(.MuiTypography-root, .MuiButtonBase-root, .MuiSvgIcon-root, .MuiPaper-root, .MuiBottomNavigation-root)": {
+              transition: "background-color 200ms ease-in-out, color 200ms ease-in-out, border-color 200ms ease-in-out",
+            },
+          },
+        }),
         pt: "calc(16px + env(safe-area-inset-top))",
         pb: `calc(${APP_BOTTOM_NAVIGATION_HEIGHT + 40}px + env(safe-area-inset-bottom))`,
       }}
