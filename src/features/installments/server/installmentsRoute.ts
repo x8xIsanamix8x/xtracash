@@ -11,8 +11,38 @@ import {
   setAuthSessionCookies,
 } from "@/features/auth/session/server/sessionCookies";
 
+import { MAX_PAYMENT_REPORT_JSON_BYTES } from "../paymentSupport";
 import { CoreInstallmentsError } from "./coreInstallments";
 import { getInstallmentsFailureResponse } from "./installmentsFailure";
+import { isCoreTermsPending, termsPendingResponse } from "@/features/terms/server/termsPending";
+
+type ReadRequestResult =
+  | Readonly<{ ok: true; body: unknown }>
+  | Readonly<{ ok: false; error: "invalid_request" | "payment_support_too_large" }>;
+
+/** Lee el JSON de un reporte de pago con el tope de tamaño del comprobante en base64. */
+export async function readReportRequest(request: NextRequest): Promise<ReadRequestResult> {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > MAX_PAYMENT_REPORT_JSON_BYTES) {
+    return { ok: false, error: "payment_support_too_large" };
+  }
+
+  let rawBody: string;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return { ok: false, error: "invalid_request" };
+  }
+  if (Buffer.byteLength(rawBody, "utf8") > MAX_PAYMENT_REPORT_JSON_BYTES) {
+    return { ok: false, error: "payment_support_too_large" };
+  }
+
+  try {
+    return { ok: true, body: JSON.parse(rawBody) as unknown };
+  } catch {
+    return { ok: false, error: "invalid_request" };
+  }
+}
 
 type AuthenticatedOperation<T> = (
   accessToken: string,
@@ -30,6 +60,7 @@ function serviceUnavailableResponse() {
 }
 
 function failureResponse(error: unknown) {
+  if (isCoreTermsPending(error)) return termsPendingResponse();
   if (!(error instanceof CoreInstallmentsError)) {
     return authJson({ error: "upstream_error" }, 502);
   }

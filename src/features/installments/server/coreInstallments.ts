@@ -5,19 +5,19 @@ import { getServerCoreApiBaseUrl } from "@/config/serverCoreApi";
 import type {
   ConsumptionDetail,
   CreateInstallmentReportRequest,
+  CreateWalletInstallmentReportRequest,
   InstallmentReportResult,
   InstallmentsOverview,
   PaymentData,
 } from "../types";
 import {
-  combineInstallmentsOverview,
   parseCoreBanks,
   parseCoreConsumptionDetail,
   parseCoreFinancings,
+  toInstallmentsOverview,
   parseCorePaymentData,
   parseCoreProblem,
   parseCoreReportCreated,
-  parseCoreUnpaidInstallments,
 } from "./coreContracts";
 import type { CoreProblem } from "./coreContracts";
 
@@ -105,19 +105,9 @@ export async function getInstallmentsFromCore(
   accessToken: string,
   signal: AbortSignal,
 ): Promise<InstallmentsOverview> {
-  const [financingsResponse, installmentsResponse] = await Promise.all([
-    requestCore("/api/impulsate-movil/financiamientos", { accessToken, signal }),
-    requestCore("/api/impulsate-movil/cuotas", { accessToken, signal }),
-  ]);
-  const [financingsBody, installmentsBody] = await Promise.all([
-    readOk(financingsResponse),
-    readOk(installmentsResponse),
-  ]);
-
-  return combineInstallmentsOverview(
-    parsedOrThrow(parseCoreFinancings(financingsBody)),
-    parsedOrThrow(parseCoreUnpaidInstallments(installmentsBody)),
-  );
+  // SPEC-10: el cronograma completo de `/financiamientos` es la única fuente (ya no se pide `/cuotas`).
+  const response = await requestCore("/api/impulsate-movil/financiamientos", { accessToken, signal });
+  return toInstallmentsOverview(parsedOrThrow(parseCoreFinancings(await readOk(response))));
 }
 
 export async function getConsumptionDetailFromCore(
@@ -190,5 +180,24 @@ export async function createInstallmentReportInCore(
 
   return parsedOrThrow(
     parseCoreReportCreated(await readOk(response, 201), Boolean(report.receipt)),
+  );
+}
+
+/** 1dfppz4ky1p: cuotas del marketplace pagadas con wallet USDT. Responde como el reporte en Bs. */
+export async function createWalletInstallmentReportInCore(
+  accessToken: string,
+  consumptionId: string,
+  report: CreateWalletInstallmentReportRequest,
+  signal: AbortSignal,
+): Promise<InstallmentReportResult> {
+  const response = await requestCore("/api/impulsate-movil/reportes-pago/wallet", {
+    accessToken,
+    method: "POST",
+    body: { consumptionId, ...report },
+    signal,
+  });
+
+  return parsedOrThrow(
+    parseCoreReportCreated(await readOk(response, 201), Boolean(report.pago.captura)),
   );
 }

@@ -75,3 +75,13 @@ test("omite etiqueta e icono opcionales cuando el usuario no los indicó", () =>
     montoBs: 1,
   });
 });
+
+test("asocia el pago a la línea elegida sin cambiar monto ni comisión", () => {
+  const lineaId = "01a053c5-8c3e-737c-a1b8-79a1a537288d";
+  const request = { amountMinorUnits: 12345, concept: "Prueba", iconId: null, recipient };
+  const withoutLine = buildCoreInitiatePaymentRequest(request);
+  assert.deepEqual(buildCoreInitiatePaymentRequest({ ...request, lineaId }), {
+    ...withoutLine,
+    lineaId,
+  });
+});

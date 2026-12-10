@@ -18,6 +18,7 @@ export function buildCoreInitiatePaymentRequest(
 
   return {
     ...beneficiary,
+    ...(request.lineaId ? { lineaId: request.lineaId } : {}),
     montoBs: request.amountMinorUnits / 100,
     ...(request.concept ? { etiqueta: request.concept } : {}),
     ...(request.iconId ? { icono: request.iconId } : {}),

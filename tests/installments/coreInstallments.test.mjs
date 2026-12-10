@@ -113,3 +113,35 @@ test("el reporte manda a Core el documento y teléfono completos de quien pagó"
     else process.env.CORE_API_URL = originalCoreApiUrl;
   }
 });
+
+test("SPEC-10: Mis cuotas pide solo /financiamientos (ya no /cuotas) y un formato raro es error de protocolo", async () => {
+  const { getInstallmentsFromCore } = await import("../../src/features/installments/server/coreInstallments.ts");
+  const financings = JSON.parse(
+    await readFile(new URL("./fixtures/financiamientos.json", import.meta.url), "utf8"),
+  );
+  const originalFetch = globalThis.fetch;
+  const originalCoreApiUrl = process.env.CORE_API_URL;
+  const calls = [];
+  let body = financings;
+  process.env.CORE_API_URL = "https://core.example.test";
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return Response.json(body);
+  };
+
+  try {
+    const overview = await getInstallmentsFromCore("access-token", new AbortController().signal);
+    assert.deepEqual(calls, ["https://core.example.test/api/impulsate-movil/financiamientos"]);
+    assert.deepEqual(overview.schedules.map((item) => item.label), ["Clínica", "Mercado"]);
+
+    body = { financiamientos: [{ consumoId: "x" }] };
+    await assert.rejects(
+      getInstallmentsFromCore("access-token", new AbortController().signal),
+      (error) => error.type === "protocol",
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCoreApiUrl === undefined) delete process.env.CORE_API_URL;
+    else process.env.CORE_API_URL = originalCoreApiUrl;
+  }
+});

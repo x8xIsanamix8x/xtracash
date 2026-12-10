@@ -1,7 +1,12 @@
 import { formatBolivars } from "../home/presentation";
 import { isAllowedPaymentDate, isCalendarDate } from "./calendarDate";
 import type { PaymentSelection } from "./paymentOptions";
-import type { CreateInstallmentReportRequest, PaymentReceipt, SourceBank } from "./types";
+import type {
+  CreateInstallmentReportRequest,
+  CreateWalletInstallmentReportRequest,
+  PaymentReceipt,
+  SourceBank,
+} from "./types";
 
 export const reportPhoneMaxLength = 13;
 export const reportPhonePattern = /^(?=\d{11,13}$)(?:0|580?)4(12|14|16|22|24|26)\d{7,9}$/;
@@ -117,6 +122,8 @@ export type ReportFormContext = Readonly<{
   minDate: string;
   /** Lo que cuesta la opción a la fecha elegida; nulo mientras se calcula. */
   expectedAmountBs: string | null;
+  /** En abonos parciales (`MONTO`), el usuario confirma el monto que transfirió. */
+  isPartialAmount?: boolean;
 }>;
 
 export function validatePaymentDate(value: string, context: Pick<ReportFormContext, "today" | "minDate">) {
@@ -157,7 +164,9 @@ export function validateReportForm(
   }
 
   if (!values.confirmed) {
-    errors.confirmed = "Confirma que el monto corresponde a la opción seleccionada.";
+    errors.confirmed = context.isPartialAmount
+      ? "Confirma el monto que transferiste."
+      : "Confirma que el monto corresponde a la opción seleccionada.";
   }
 
   return errors;
@@ -185,5 +194,19 @@ export function toCreateReportRequest(
     paymentDate: values.paymentDate,
     bankReference: values.bankReference,
     ...(receipt ? { receipt } : {}),
+  };
+}
+
+/** 1dfppz4ky1p: el cuerpo del reporte con wallet, con la opción elegida y el `pago` del formulario. */
+export function toWalletReportRequest(
+  selection: PaymentSelection,
+  pago: CreateWalletInstallmentReportRequest["pago"],
+): CreateWalletInstallmentReportRequest {
+  if (selection.option === "MONTO") throw new Error("wallet_partial_not_supported");
+
+  return {
+    option: selection.option,
+    ...(selection.option === "CUOTAS" ? { installmentCount: selection.installmentCount } : {}),
+    pago,
   };
 }

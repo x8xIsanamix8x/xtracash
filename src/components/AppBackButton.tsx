@@ -1,8 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { ChevronLeftRounded } from "@mui/icons-material";
 import { IconButton } from "@mui/material";
 
-import { themeTokens } from "@/theme/tokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 /** Mismo tamaño en todas las pestañas (y área táctil de 44 px). */
 export const APP_BACK_BUTTON_SIZE = 44;
@@ -15,23 +17,24 @@ type AppBackButtonProps = Readonly<{
   | Readonly<{ onClick: () => void; href?: never }>
 );
 
-const backButtonSx = {
-  width: APP_BACK_BUTTON_SIZE,
-  height: APP_BACK_BUTTON_SIZE,
-  flexShrink: 0,
-  borderRadius: "12px",
-  bgcolor: themeTokens.color.accent,
-  color: themeTokens.color.onDark,
-  "&:hover, &:active": { bgcolor: themeTokens.color.accent },
-  "&.Mui-disabled": { bgcolor: themeTokens.color.accent, color: themeTokens.color.onDark, opacity: 0.5 },
-  "&:focus-visible": {
-    outline: `3px solid ${themeTokens.color.preLoginNavy}`,
-    outlineOffset: 2,
-  },
-} as const;
-
-/** Volver de las pestañas: cuadro naranja, siempre a la izquierda de la cabecera. */
+/** Volver de las pestañas: cuadro de acento, siempre a la izquierda de la cabecera. */
 export function AppBackButton({ label, disabled = false, href, onClick }: AppBackButtonProps) {
+  const { brand } = useBrandTheme();
+  const backButtonSx = {
+    width: APP_BACK_BUTTON_SIZE,
+    height: APP_BACK_BUTTON_SIZE,
+    flexShrink: 0,
+    borderRadius: "12px",
+    bgcolor: brand.color.accent,
+    color: brand.color.onDark,
+    "&:hover, &:active": { bgcolor: brand.color.accent },
+    "&.Mui-disabled": { bgcolor: brand.color.accent, color: brand.color.onDark, opacity: 0.5 },
+    "&:focus-visible": {
+      outline: `3px solid ${brand.color.navy}`,
+      outlineOffset: 2,
+    },
+  } as const;
+
   if (href) {
     return (
       <IconButton aria-label={label} component={Link} href={href} sx={backButtonSx}>

@@ -1,37 +1,30 @@
+import { isCalendarDate } from "../calendarDate";
 import {
   isCalendarDateString,
   isNonEmptyString,
   isRecord,
   isUuid,
   normalizeAmount,
+  optionalMinimum,
   parseConsumptionDetail,
   parseConsumptionStatus,
-  parseIcon,
   parseInstallmentStatus,
   parseMoney,
   parsePaymentOption,
   parseSourceBank,
+  parseWalletAccount,
 } from "../contractValidation";
 import type {
+  CalendarInstallment,
   ConsumptionDetail,
   ConsumptionStatus,
   InstallmentReportResult,
-  InstallmentsConsumption,
   InstallmentsOverview,
   Money,
   PaymentData,
   PaymentOption,
-  PendingInstallment,
   SourceBank,
 } from "../types";
-
-/** Una fila de `GET /api/impulsate-movil/cuotas`. */
-export type CoreUnpaidInstallment = Readonly<{
-  consumptionId: string;
-  label: string;
-  icon: unknown;
-  installment: PendingInstallment;
-}>;
 
 /** Un consumo de `GET /api/impulsate-movil/financiamientos`. */
 export type CoreFinancing = Readonly<{
@@ -42,66 +35,51 @@ export type CoreFinancing = Readonly<{
   amount: Money;
   totalInstallments: number;
   paidInstallments: number;
+  /** El cronograma completo (SPEC-10). */
+  installments: readonly CalendarInstallment[];
 }>;
 
 export type CoreProblem = Readonly<{
   code: string | null;
   expectedAmountBs: string | null;
   reportedAmountBs: string | null;
+  /** `montoMinimoUsdt` de `MONTO_NO_COINCIDE` (pago con wallet). */
+  minimumUsdt?: string;
 }>;
 
-function parseCoreUnpaidInstallment(value: unknown): CoreUnpaidInstallment | null {
+function parseCoreFinancingInstallment(value: unknown): CalendarInstallment | null {
   if (!isRecord(value)) return null;
-  const amount = parseMoney(value.amount);
-  const status = parseInstallmentStatus(value.status);
+  const amount = parseMoney(value.total);
+  const status = parseInstallmentStatus(value.estado);
+  const paidOn = value.pagadaEl === null || value.pagadaEl === undefined ? null : value.pagadaEl;
   if (
-    !isUuid(value.installmentId)
-    || !isUuid(value.consumptionId)
-    || !isNonEmptyString(value.label)
-    || typeof value.number !== "number"
-    || !Number.isInteger(value.number)
-    || value.number < 1
-    || !isCalendarDateString(value.dueDate)
-    || typeof value.isNext !== "boolean"
+    !isUuid(value.cuotaId)
+    || typeof value.numero !== "number"
+    || !Number.isInteger(value.numero)
+    || value.numero < 1
+    || typeof value.vencimiento !== "string"
+    || !isCalendarDate(value.vencimiento)
     || !amount
     || status === null
-    || status === "PAGADA"
+    || (paidOn !== null && (typeof paidOn !== "string" || !isCalendarDate(paidOn)))
   ) {
     return null;
   }
-
   return {
-    consumptionId: value.consumptionId,
-    label: value.label.trim(),
-    icon: value.icon,
-    installment: {
-      installmentId: value.installmentId,
-      number: value.number,
-      dueDate: value.dueDate,
-      amount,
-      status,
-      isNext: value.isNext,
-    },
+    installmentId: value.cuotaId,
+    number: value.numero,
+    dueDate: value.vencimiento,
+    amount,
+    status,
+    paidOn,
   };
-}
-
-export function parseCoreUnpaidInstallments(
-  value: unknown,
-): readonly CoreUnpaidInstallment[] | null {
-  if (!isRecord(value) || !Array.isArray(value.installments)) return null;
-  const items = value.installments.map(parseCoreUnpaidInstallment);
-  return items.some((item) => item === null)
-    ? null
-    : items as CoreUnpaidInstallment[];
 }
 
 function parseCoreFinancing(value: unknown): CoreFinancing | null {
   if (!isRecord(value) || !Array.isArray(value.cuotas)) return null;
   const amount = parseMoney(value.montoSolicitado);
   const status = parseConsumptionStatus(value.estado);
-  const installmentStatuses = value.cuotas.map((cuota) => (
-    isRecord(cuota) ? parseInstallmentStatus(cuota.estado) : null
-  ));
+  const installments = value.cuotas.map(parseCoreFinancingInstallment);
 
   if (
     !isUuid(value.consumoId)
@@ -112,11 +90,13 @@ function parseCoreFinancing(value: unknown): CoreFinancing | null {
     || value.numeroCuotas < 1
     || !amount
     || status === null
-    || installmentStatuses.some((item) => item === null)
+    || installments.some((item) => item === null)
   ) {
     return null;
   }
 
+  const schedule = (installments as CalendarInstallment[])
+    .sort((left, right) => left.number - right.number);
   return {
     consumptionId: value.consumoId,
     label: value.etiqueta.trim(),
@@ -124,7 +104,8 @@ function parseCoreFinancing(value: unknown): CoreFinancing | null {
     consumedOn: value.fecha,
     amount,
     totalInstallments: value.numeroCuotas,
-    paidInstallments: installmentStatuses.filter((item) => item === "PAGADA").length,
+    paidInstallments: schedule.filter((item) => item.status === "PAGADA").length,
+    installments: schedule,
   };
 }
 
@@ -134,51 +115,17 @@ export function parseCoreFinancings(value: unknown): readonly CoreFinancing[] | 
   return items.some((item) => item === null) ? null : items as CoreFinancing[];
 }
 
-/**
- * Mis cuotas: los consumos con cuotas sin pagar, en el orden de `/financiamientos`
- * (del más viejo al más nuevo). Un consumo que solo aparezca en `/cuotas` va al
- * final en vez de perderse.
- */
-export function combineInstallmentsOverview(
-  financings: readonly CoreFinancing[],
-  unpaidInstallments: readonly CoreUnpaidInstallment[],
-): InstallmentsOverview {
-  const byConsumption = new Map<string, CoreUnpaidInstallment[]>();
-  for (const item of unpaidInstallments) {
-    const group = byConsumption.get(item.consumptionId) ?? [];
-    group.push(item);
-    byConsumption.set(item.consumptionId, group);
-  }
-
-  const toConsumption = (
-    group: readonly CoreUnpaidInstallment[],
-    financing: CoreFinancing | null,
-  ): InstallmentsConsumption => ({
-    consumptionId: group[0].consumptionId,
-    label: financing?.label ?? group[0].label,
-    icon: parseIcon(group[0].icon),
-    consumedOn: financing?.consumedOn ?? null,
-    amount: financing?.amount ?? null,
-    totalInstallments: financing?.totalInstallments ?? null,
-    paidInstallments: financing?.paidInstallments ?? null,
-    status: financing?.status ?? null,
-    pendingInstallments: group
-      .map((item) => item.installment)
-      .sort((left, right) => left.number - right.number),
-  });
-
-  const consumptions: InstallmentsConsumption[] = [];
-  for (const financing of financings) {
-    const group = byConsumption.get(financing.consumptionId);
-    if (!group) continue;
-    consumptions.push(toConsumption(group, financing));
-    byConsumption.delete(financing.consumptionId);
-  }
-  for (const group of byConsumption.values()) {
-    consumptions.push(toConsumption(group, null));
-  }
-
-  return { consumptions };
+/** `GET /api/installments`: todas las compras con su cronograma, en el orden de Core (SPEC-10). */
+export function toInstallmentsOverview(financings: readonly CoreFinancing[]): InstallmentsOverview {
+  return {
+    schedules: financings.map((financing) => ({
+      consumptionId: financing.consumptionId,
+      label: financing.label,
+      status: financing.status,
+      totalInstallments: financing.totalInstallments,
+      installments: financing.installments,
+    })),
+  };
 }
 
 /** `GET /api/impulsate-movil/consumos/{id}`: se renombra `installments` (total). */
@@ -248,6 +195,16 @@ export function parseCorePaymentData(
     return null;
   }
 
+  // 1dfppz4ky1p: solo viene en cuotas del marketplace con wallet de cobro; si no sirve, no se ofrece la wallet.
+  const pay = isRecord(consumption.pagarConWallet) ? consumption.pagarConWallet : null;
+  const wallet = hasDebt && pay ? parseWalletAccount({
+    address: pay.direccion,
+    network: pay.red,
+    provider: pay.proveedor,
+    igtfPercent: pay.igtfPorcentaje,
+    registeredEmail: pay.correoRegistro,
+  }) : null;
+
   return {
     destination: {
       bank: value.bank.trim(),
@@ -270,6 +227,7 @@ export function parseCorePaymentData(
       options: hasDebt ? options as PaymentOption[] : [],
     },
     sourceBanks,
+    ...(wallet ? { wallet } : {}),
   };
 }
 
@@ -310,5 +268,6 @@ export function parseCoreProblem(value: unknown): CoreProblem {
       ? normalizeAmount(value.expectedAmount.bs)
       : null,
     reportedAmountBs: normalizeAmount(value.reportedAmount),
+    ...optionalMinimum(value.montoMinimoUsdt),
   };
 }

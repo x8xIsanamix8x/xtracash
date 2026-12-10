@@ -19,7 +19,7 @@ import {
 import { themeTokens } from "@/theme/tokens";
 
 import type { RegistrationData } from "../types";
-import { TermsAndConditionsContent } from "./TermsAndConditionsContent";
+import { RemoteTermsAndConditions } from "./RemoteTermsAndConditions";
 
 type ConfirmationStepProps = Readonly<{
   data: RegistrationData;
@@ -166,7 +166,7 @@ export function ConfirmationStep({
             py: { xs: 2.5, sm: 3 },
           }}
         >
-          <TermsAndConditionsContent />
+          <RemoteTermsAndConditions />
         </DialogContent>
         <DialogActions sx={{ borderTop: "1px solid rgba(0, 0, 75, 0.08)", p: 2 }}>
           <Button

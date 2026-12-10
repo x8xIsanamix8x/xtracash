@@ -5,11 +5,10 @@ import { test as base, expect } from "@playwright/test";
 import type { Page, Route } from "@playwright/test";
 
 import {
-  combineInstallmentsOverview,
   parseCoreConsumptionDetail,
   parseCoreFinancings,
   parseCorePaymentData,
-  parseCoreUnpaidInstallments,
+  toInstallmentsOverview,
 } from "../../src/features/installments/server/coreContracts";
 
 /** Respuestas reales de Core (sandbox, 24/09/2026). */
@@ -19,7 +18,6 @@ export function coreFixture<T = unknown>(name: string): T {
   ) as T;
 }
 
-type CoreInstallmentsBody = { installments: Array<Record<string, unknown>> };
 type CoreFinancingsBody = { financiamientos: Array<Record<string, unknown>> };
 
 /**
@@ -27,17 +25,13 @@ type CoreFinancingsBody = { financiamientos: Array<Record<string, unknown>> };
  * las fixtures de Core. `edit` permite ajustar las cuotas antes (mora, en revisión...).
  */
 export function installmentsOverview(
-  edit: (core: { cuotas: CoreInstallmentsBody; financiamientos: CoreFinancingsBody }) => void = () => {},
+  edit: (core: { financiamientos: CoreFinancingsBody }) => void = () => {},
 ) {
-  const core = {
-    cuotas: coreFixture<CoreInstallmentsBody>("cuotas"),
-    financiamientos: coreFixture<CoreFinancingsBody>("financiamientos"),
-  };
+  const core = { financiamientos: coreFixture<CoreFinancingsBody>("financiamientos") };
   edit(core);
   const financings = parseCoreFinancings(core.financiamientos);
-  const unpaid = parseCoreUnpaidInstallments(core.cuotas);
-  if (!financings || !unpaid) throw new Error("Fixture de Core inválida");
-  return combineInstallmentsOverview(financings, unpaid);
+  if (!financings) throw new Error("Fixture de Core inválida");
+  return toInstallmentsOverview(financings);
 }
 
 type CoreDetailBody = {
@@ -155,6 +149,8 @@ export const test = base.extend<{ bff: BffMock }>({
     });
     await context.route("**/api/home/summary", (route) => route.fulfill({ json: coreFixture("resumen") }));
     await context.route("**/api/profile/personal-info", (route) => route.fulfill({ json: profilePersonalInfo }));
+    // Sin términos pendientes por defecto: el aviso de términos solo aparece en sus propias pruebas.
+    await context.route("**/api/terms/status", (route) => route.fulfill({ json: { pending: false } }));
 
     await provide({
       respond: async (pattern, response) => {

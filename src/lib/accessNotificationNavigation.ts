@@ -5,11 +5,13 @@ const RECOVERY_MARKER_VALUE = "requested";
 const AUTH_MARKER_KEY = "auth";
 const AUTH_REQUIRED_VALUE = "required";
 const AUTH_EXPIRED_VALUE = "expired";
+const AUTH_TERMS_REJECTED_VALUE = "terms";
 
 export type AccessNotification =
   | "recoveryRequested"
   | "registrationSubmitted"
-  | "sessionExpired";
+  | "sessionExpired"
+  | "termsRejected";
 
 export type AccessNavigationRequest = Readonly<{
   notification: AccessNotification | null;
@@ -20,6 +22,8 @@ export const registrationSubmittedUrl = `/?${REGISTRATION_MARKER_KEY}=${REGISTRA
 export const recoveryRequestedUrl = `/?${RECOVERY_MARKER_KEY}=${RECOVERY_MARKER_VALUE}`;
 export const signInRequiredUrl = `/?${AUTH_MARKER_KEY}=${AUTH_REQUIRED_VALUE}`;
 export const sessionExpiredUrl = `/?${AUTH_MARKER_KEY}=${AUTH_EXPIRED_VALUE}`;
+/** Al no aceptar los términos (IMOV-573, criterio 8): el acceso dice por qué se cerró la sesión. */
+export const termsRejectedUrl = `/?${AUTH_MARKER_KEY}=${AUTH_TERMS_REJECTED_VALUE}`;
 
 export function consumeAccessNavigationRequest(): AccessNavigationRequest | null {
   const url = new URL(window.location.href);
@@ -27,7 +31,10 @@ export function consumeAccessNavigationRequest(): AccessNavigationRequest | null
     url.searchParams.get(REGISTRATION_MARKER_KEY) === REGISTRATION_MARKER_VALUE;
   const hasRecoveryMarker = url.searchParams.get(RECOVERY_MARKER_KEY) === RECOVERY_MARKER_VALUE;
   const authMarker = url.searchParams.get(AUTH_MARKER_KEY);
-  const hasAuthMarker = authMarker === AUTH_REQUIRED_VALUE || authMarker === AUTH_EXPIRED_VALUE;
+  const hasAuthMarker =
+    authMarker === AUTH_REQUIRED_VALUE ||
+    authMarker === AUTH_EXPIRED_VALUE ||
+    authMarker === AUTH_TERMS_REJECTED_VALUE;
 
   if (!hasRegistrationMarker && !hasRecoveryMarker && !hasAuthMarker) {
     return null;
@@ -47,7 +54,9 @@ export function consumeAccessNavigationRequest(): AccessNavigationRequest | null
       ? "registrationSubmitted"
       : authMarker === AUTH_EXPIRED_VALUE
         ? "sessionExpired"
-        : null;
+        : authMarker === AUTH_TERMS_REJECTED_VALUE
+          ? "termsRejected"
+          : null;
 
   return { notification, openSignIn: true };
 }

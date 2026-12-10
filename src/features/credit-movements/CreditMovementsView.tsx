@@ -8,7 +8,6 @@ import {
   ReplayRounded,
   TuneRounded,
 } from "@mui/icons-material";
-import Image from "next/image";
 import {
   Alert,
   Box,
@@ -23,9 +22,10 @@ import {
 
 import { AppBackButton } from "@/components/AppBackButton";
 import { AppBottomNavigation } from "@/components/AppBottomNavigation";
+import { BrandLogo } from "@/components/BrandLogo";
 import { getProfilePersonalInfo, ProfileServiceError } from "@/features/profile/services/profile";
 import { sessionExpiredUrl } from "@/lib/accessNotificationNavigation";
-import { themeTokens } from "@/theme/tokens";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import {
   CreditMovementsState,
@@ -111,6 +111,7 @@ function mergeMovements(
 
 export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant?: "standard" | "marketplace" }>) {
   const router = useRouter();
+  const { brand } = useBrandTheme();
   const isMarketplace = variant === "marketplace";
   const titleRef = useRef<HTMLHeadingElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -349,7 +350,7 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
       component="main"
       sx={{
         minHeight: "100dvh",
-        bgcolor: isMarketplace ? "#F0EFFF" : "background.default",
+        bgcolor: isMarketplace ? brand.color.surfaceTint : "background.default",
         pt: isMarketplace ? "calc(10px + env(safe-area-inset-top))" : "calc(16px + env(safe-area-inset-top))",
         pb: isMarketplace ? "calc(96px + env(safe-area-inset-bottom))" : "calc(88px + env(safe-area-inset-bottom))",
       }}
@@ -361,7 +362,7 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
             direction="row"
             sx={{ minHeight: isMarketplace ? 54 : 56, alignItems: "center", justifyContent: "space-between", position: "relative" }}
           >
-            {isMarketplace ? <Image src="/entry/isotipo-impulsa.png" alt="Impulsa" width={28} height={28} style={{ objectFit: "contain" }} /> : <Box sx={{ position: "absolute", left: 0, top: 4, zIndex: 1 }}><AppBackButton href="/home" label="Volver al inicio" /></Box>}
+            {isMarketplace ? <BrandLogo size={28} decorative={false} /> : <Box sx={{ position: "absolute", left: 0, top: 4, zIndex: 1 }}><AppBackButton href="/home" label="Volver al inicio" /></Box>}
             <Typography
               component="h1"
               ref={titleRef}
@@ -377,7 +378,7 @@ export function CreditMovementsView({ variant = "standard" }: Readonly<{ variant
                 outline: "none",
                 borderRadius: 1,
                 "&:focus-visible": {
-                  outline: `3px solid ${themeTokens.color.focus}`,
+                  outline: `3px solid ${brand.color.focus}`,
                   outlineOffset: 3,
                 },
               }}

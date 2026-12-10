@@ -1,7 +1,45 @@
 import type { Metadata, Viewport } from "next";
+import {
+  Cormorant_Garamond,
+  Georama,
+  Hanken_Grotesk,
+  Poppins,
+  Roboto,
+} from "next/font/google";
 import "./globals.css";
 
 import { AppProviders } from "./providers";
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-poppins",
+  display: "swap",
+});
+
+const georama = Georama({
+  subsets: ["latin"],
+  variable: "--font-georama",
+  display: "swap",
+});
+
+const roboto = Roboto({
+  subsets: ["latin"],
+  variable: "--font-roboto",
+  display: "swap",
+});
+
+const cormorantGaramond = Cormorant_Garamond({
+  subsets: ["latin"],
+  variable: "--font-cormorant-garamond",
+  display: "swap",
+});
+
+const hankenGrotesk = Hanken_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-hanken-grotesk",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   applicationName: "Impúlsate Móvil",
@@ -43,7 +81,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es-VE">
+    <html
+      className={`${poppins.variable} ${georama.variable} ${roboto.variable} ${cormorantGaramond.variable} ${hankenGrotesk.variable}`}
+      lang="es-VE"
+    >
       <body>
         <AppProviders>{children}</AppProviders>
       </body>

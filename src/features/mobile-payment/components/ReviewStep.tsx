@@ -42,6 +42,8 @@ type ReviewStepProps = Readonly<{
   rateLabel: string;
   recipient: ResolvedRecipient;
   totalLabel: string;
+  receivedLabel?: string | null;
+  isLaMundial?: boolean;
   onBack: () => void;
   onConfirm: () => void;
 }>;
@@ -123,9 +125,14 @@ export function ReviewStep({
   rateLabel,
   recipient,
   totalLabel,
+  receivedLabel = null,
+  isLaMundial = false,
   onBack,
   onConfirm,
 }: ReviewStepProps) {
+  // TCP: receivedLabel solo viene en TCP; el beneficiario recibe el monto completo y la comisión va en las cuotas.
+  const isTcp = receivedLabel !== null;
+  const dueDay = financing.installments[0]?.dueDate.slice(8);
   const recipientInitial = recipient.name.trim().charAt(0).toLocaleUpperCase("es");
 
   return (
@@ -179,7 +186,8 @@ export function ReviewStep({
             boxShadow: "0 0 1.25rem rgba(2, 0, 77, 0.08)",
           }}
         >
-          <Box
+          {/* TCP (1dfppz4nr96): el Core manda nivel 0 solo en TCP, que no tiene días sin interés. */}
+          {financing.level === 0 ? null : <Box
             component="section"
             aria-labelledby="mobile-payment-interest-free-title"
             sx={{
@@ -207,7 +215,7 @@ export function ReviewStep({
                 </Typography>
               </Box>
             </Stack>
-          </Box>
+          </Box>}
 
           <Stack spacing={2.5} sx={{ p: 2, pb: 1 }}>
             <Stack
@@ -303,8 +311,11 @@ export function ReviewStep({
                 </Typography>
               </Stack>
               <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.25 }}>
-                <ReviewRow label="Monto a enviar" value={amountLabel} />
-                <ReviewRow label="Comisión" value={feeLabel} />
+                {!isLaMundial && <ReviewRow label={isTcp ? "Monto solicitado" : "Monto a enviar"} value={amountLabel} />}
+                {!isLaMundial && <ReviewRow label={isTcp ? "Comisión (se suma a tus cuotas)" : "Comisión"} value={feeLabel} />}
+                {isLaMundial
+                  ? <ReviewRow label="Monto a enviar" value={receivedLabel ?? amountLabel} />
+                  : isTcp && <ReviewRow label="Recibe tu beneficiario" value={receivedLabel ?? ""} />}
                 <ReviewRow label="Total a descontar del disponible" value={totalLabel} />
               </Box>
               {recipient.saveToDirectory && (
@@ -314,9 +325,9 @@ export function ReviewStep({
               )}
             </Stack>
 
-            <Divider />
+            {!isLaMundial && <Divider />}
 
-            <Stack spacing={2}>
+            {!isLaMundial && <Stack spacing={2}>
               <Box>
                 <Typography
                   component="h2"
@@ -341,7 +352,9 @@ export function ReviewStep({
               >
                 {[
                   ["Cuotas", String(financing.installmentCount)],
-                  ["Plazo", `${financing.paymentEveryDays} días`],
+                  isTcp && dueDay
+                    ? ["Vencen", `El día ${Number(dueDay)}`]
+                    : ["Plazo", `${financing.paymentEveryDays} días`],
                 ].map(([itemLabel, value]) => (
                   <Box
                     key={itemLabel}
@@ -363,12 +376,20 @@ export function ReviewStep({
                 ))}
               </Box>
 
+              {isTcp && (
+                <Typography color="text.secondary" variant="body2">
+                  Cada cuota ya incluye el interés y las comisiones. Paga hasta el día 21 de cada mes para mantener tu línea activa.
+                </Typography>
+              )}
+
               <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.25 }}>
                 <ReviewRow label="Deuda financiada" value={formatBsAmount(financing.debtBs)} />
                 <ReviewRow label="Plazo total" value={formatDays(financing.totalTermDays)} />
-                <ReviewRow label="Interés diario" value={formatPercentage(financing.dailyInterestRate)} />
+                {isTcp
+                  ? <ReviewRow label="Interés mensual, incluido en cada cuota" value={formatPercentage(financing.monthlyInterestRate)} />
+                  : <ReviewRow label="Interés diario" value={formatPercentage(financing.dailyInterestRate)} />}
               </Box>
-            </Stack>
+            </Stack>}
           </Stack>
 
           <Box

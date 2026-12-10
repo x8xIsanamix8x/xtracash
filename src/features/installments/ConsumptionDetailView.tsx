@@ -4,23 +4,29 @@ import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { CloudOffRounded, ReplayRounded, TaskAltRounded } from "@mui/icons-material";
 import { Alert, Box, Button, Card, CardContent, Skeleton, Stack } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import type { ReactNode } from "react";
 
-import { homeVisualTokens } from "@/features/home/homeVisualTokens";
+import { MARKETPLACE_BOTTOM_NAVIGATION_HEIGHT } from "@/components/AppBottomNavigation";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { ConsumptionSummary } from "./components/ConsumptionSummary";
 import { InstallmentSchedule } from "./components/InstallmentSchedule";
 import { InstallmentsHeader } from "./components/InstallmentsHeader";
 import { InstallmentsScreen, panelSlotSx, panelToBottomSx } from "./components/InstallmentsScreen";
 import { PaymentOptions } from "./components/PaymentOptions";
-import { pillButton, StateCard } from "./components/StateCard";
-import { MARKETPLACE_BOTTOM_NAVIGATION_HEIGHT } from "@/components/AppBottomNavigation";
+import { getPillButtonSx, StateCard } from "./components/StateCard";
 import {
   useConsumptionDetail,
   useInstallmentsCache,
   usePaymentData,
 } from "./InstallmentsProvider";
-import { createPaymentChoices, normalizePaymentSelection, paymentSelectionToQuery } from "./paymentOptions";
+import {
+  createPaymentChoices,
+  normalizePaymentSelection,
+  paymentSelectionToQuery,
+  supportsPartialAmountOption,
+} from "./paymentOptions";
 import type { PaymentSelection } from "./paymentOptions";
 import { createConsumptionDetailViewModel } from "./presentation";
 import type { ConsumptionDetailViewModel } from "./presentation";
@@ -52,12 +58,17 @@ function scrollToPaymentOptions() {
 function usePaymentSection(
   consumptionId: string,
   viewModel: ConsumptionDetailViewModel | null,
+  variant: "standard" | "marketplace",
 ) {
+  const { brandId } = useBrandTheme();
   const paymentData = usePaymentData(consumptionId);
   const { paymentSelections, setPaymentSelection } = useInstallmentsCache();
 
+  const allowPartialAmount = variant === "standard"
+    && paymentData.status === "ready"
+    && supportsPartialAmountOption(brandId, paymentData.data.quote);
   const choices = paymentData.status === "ready"
-    ? createPaymentChoices(paymentData.data.quote)
+    ? createPaymentChoices(paymentData.data.quote, { allowPartialAmount })
     : null;
   const selection = choices
     ? normalizePaymentSelection(choices, paymentSelections[consumptionId])
@@ -106,7 +117,7 @@ function usePaymentSection(
           hasPaymentInReview={viewModel.hasPaymentInReview}
           onSelectionChange={select}
           selection={selection}
-          variant={viewModel && !viewModel.isPaid ? "marketplace" : "standard"}
+          variant={variant}
         />
       );
     }
@@ -140,10 +151,12 @@ function MarketplaceDetailActions({
 }
 
 export function ConsumptionDetailView({ consumptionId, variant = "standard" }: Readonly<{ consumptionId: string; variant?: "standard" | "marketplace" }>) {
+  const { brand } = useBrandTheme();
   const router = useRouter();
   const detail = useConsumptionDetail(consumptionId);
   const viewModel = detail.status === "ready" ? createConsumptionDetailViewModel(detail.data) : null;
-  const payment = usePaymentSection(consumptionId, viewModel);
+  const payment = usePaymentSection(consumptionId, viewModel, variant);
+  const pillSx = getPillButtonSx(brand.color.installmentsPrimary);
 
   if (detail.status === "error" && detail.error === "not_found") notFound();
 
@@ -154,7 +167,7 @@ export function ConsumptionDetailView({ consumptionId, variant = "standard" }: R
       return (
         <StateCard
           action={(
-            <Button onClick={detail.retry} startIcon={<ReplayRounded />} sx={pillButton} variant="contained">
+            <Button onClick={detail.retry} startIcon={<ReplayRounded />} sx={pillSx} variant="contained">
               Reintentar
             </Button>
           )}
@@ -185,9 +198,9 @@ export function ConsumptionDetailView({ consumptionId, variant = "standard" }: R
       <Card
         sx={{
           ...panelToBottomSx,
-          borderRadius: `${homeVisualTokens.radius.card}px`,
-          bgcolor: homeVisualTokens.color.white,
-          boxShadow: "0 8px 24px rgba(0, 0, 75, 0.08)",
+          borderRadius: `${brand.radius.card}px`,
+          bgcolor: brand.color.white,
+          boxShadow: `0 8px 24px ${alpha(brand.color.navy, 0.08)}`,
         }}
       >
         <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
@@ -240,13 +253,16 @@ export function ConsumptionDetailView({ consumptionId, variant = "standard" }: R
 }
 
 export function ConsumptionNotFound({ variant = "standard" }: Readonly<{ variant?: "standard" | "marketplace" }>) {
+  const { brand } = useBrandTheme();
+  const pillSx = getPillButtonSx(brand.color.installmentsPrimary);
+
   return (
     <InstallmentsScreen variant={variant}>
       <Stack spacing={2.5}>
         <InstallmentsHeader backHref={variant === "marketplace" ? "/marketplace" : "/home"} backLabel={variant === "marketplace" ? "Volver al catálogo" : "Volver al inicio"} title="Mis Cuotas" variant={variant} />
         <StateCard
           action={(
-            <Button component={Link} href="/installments" sx={pillButton} variant="contained">
+            <Button component={Link} href="/installments" sx={pillSx} variant="contained">
               Ver mis cuotas
             </Button>
           )}

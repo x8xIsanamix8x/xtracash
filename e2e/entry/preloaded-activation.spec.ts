@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 test("valida la invitación, confirma datos y términos, adjunta ambos documentos y muestra el estado del correo", async ({ page }) => {
+  await page.route("**/api/terms/public", (route) => route.fulfill({
+    json: {
+      versionId: "01a1f70d-b57c-7fec-92c4-54a801bdfe99",
+      version: "2026-07",
+      text: "TÉRMINOS Y CONDICIONES\nARTÍCULO 1. OBJETO\nTexto vigente de Core.",
+    },
+  }));
   await page.route("**/api/auth/preloaded-activation/validate", (route) => route.fulfill({
     json: {
       cedula: "12345678",

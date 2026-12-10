@@ -51,7 +51,7 @@ export function validateAmount(
   }
 
   if (minorUnits > availableMinorUnits) {
-    return { error: "El monto supera tu disponible." };
+    return { error: "Disponible insuficiente." };
   }
 
   return { minorUnits };

@@ -5,102 +5,22 @@ import type {
   ConsumptionDetail,
   ConsumptionStatus,
   InstallmentStatus,
-  InstallmentsConsumption,
-  InstallmentsOverview,
-  PendingInstallment,
   ScheduleInstallment,
 } from "./types";
 
 type StatusPresentation = Readonly<{ label: string; tone: ConsumptionCardTone }>;
 
 /** Como el Figma: "Cuota 01". */
+/** El día del mes en que vencen todas las cuotas, o null si no es un plan mensual a día fijo. */
+function monthlyDueDay(installments: readonly { dueDate: string }[]): number | null {
+  if (installments.length < 2) return null;
+  const days = new Set(installments.map((item) => item.dueDate.slice(8, 10)));
+  const months = new Set(installments.map((item) => item.dueDate.slice(0, 7)));
+  return days.size === 1 && months.size === installments.length ? Number([...days][0]) : null;
+}
+
 export function formatInstallmentNumber(number: number): string {
   return `Cuota ${String(number).padStart(2, "0")}`;
-}
-
-/** La cuota que el consumo tiene que pagar ahora: la `isNext` o, si no hay, la más vieja. */
-export function getCurrentInstallment(
-  consumption: InstallmentsConsumption,
-): PendingInstallment {
-  return consumption.pendingInstallments.find((item) => item.isNext)
-    ?? consumption.pendingInstallments[0];
-}
-
-/** Fecha de la próxima obligación: la más cercana entre las cuotas `isNext`. */
-function getNextDueDate(consumptions: readonly InstallmentsConsumption[]): string | null {
-  const dueDates = consumptions
-    .flatMap((consumption) => consumption.pendingInstallments)
-    .filter((item) => item.isNext)
-    .map((item) => item.dueDate)
-    .sort();
-  return dueDates[0] ?? null;
-}
-
-// --- Próximas cuotas (SPEC-02) ---
-
-/** Una hoja de calendario por consumo: su cuota por pagar. */
-export type UpcomingInstallmentItem = Readonly<{
-  id: string;
-  label: string;
-  icon: InstallmentsConsumption["icon"];
-  numberLabel: string;
-  day: string;
-  month: string;
-  /** "Vence el 7 de octubre de 2026" (lectores de pantalla). */
-  dueDateLabel: string;
-  amount: string;
-  status: Readonly<{ kind: ScheduleStatusKind; label: string }>;
-  /** Datos de pago del consumo; `null` si no se puede pagar (pago en revisión). */
-  href: string | null;
-}>;
-
-/**
- * Estado de la hoja. Un pago en revisión bloquea el consumo entero (no se puede reportar otro);
- * si no, manda la cuota: en mora > vencida > próxima (la más cercana de todas) > pendiente.
- */
-function getUpcomingStatusKind(
-  consumption: InstallmentsConsumption,
-  current: PendingInstallment,
-  nextDueDate: string | null,
-): ScheduleStatusKind {
-  const statuses = new Set(consumption.pendingInstallments.map((item) => item.status));
-  if (statuses.has("EN_REVISION")) return "review";
-  if (statuses.has("EN_MORA") || consumption.status === "VENCIDO_CON_MORA") return "late";
-  if (current.status === "VENCIDA") return "overdue";
-  return current.isNext && current.dueDate === nextDueDate ? "next" : "pending";
-}
-
-export function createUpcomingInstallmentItems(
-  overview: InstallmentsOverview,
-): readonly UpcomingInstallmentItem[] {
-  const nextDueDate = getNextDueDate(overview.consumptions);
-
-  // Como un calendario: por fecha de la cuota; si empatan, del consumo más viejo al más nuevo.
-  const byDueDate = [...overview.consumptions].sort((left, right) => (
-    getCurrentInstallment(left).dueDate.localeCompare(getCurrentInstallment(right).dueDate)
-  ));
-
-  return byDueDate.map((consumption) => {
-    const current = getCurrentInstallment(consumption);
-    const kind = getUpcomingStatusKind(consumption, current, nextDueDate);
-    const [, month, day] = current.dueDate.split("-").map(Number);
-
-    return {
-      id: consumption.consumptionId,
-      label: consumption.label,
-      icon: consumption.icon,
-      numberLabel: formatInstallmentNumber(current.number),
-      day: String(day).padStart(2, "0"),
-      month: shortMonths[month - 1],
-      dueDateLabel: `Vence el ${formatLongDate(current.dueDate)}`,
-      amount: formatBolivars(current.amount.bs),
-      status: { kind, label: scheduleStatusLabels[kind] },
-      href: kind === "review"
-        ? null
-        // En mora solo se puede pagar todo lo pendiente.
-        : `/installments/${consumption.consumptionId}/payment?option=${kind === "late" ? "TODAS" : "PROXIMA"}&from=list`,
-    };
-  });
 }
 
 // --- Detalle del consumo (SPEC-03) ---
@@ -115,6 +35,7 @@ const consumptionStatusPresentation = {
 export type ScheduleStatusKind =
   | "paid"
   | "next"
+  | "partial"
   | "pending"
   | "overdue"
   | "late"
@@ -123,13 +44,14 @@ export type ScheduleStatusKind =
 const scheduleStatusLabels: Readonly<Record<ScheduleStatusKind, string>> = {
   paid: "Pagada",
   next: "Próxima",
+  partial: "Abonada",
   pending: "Pendiente",
   overdue: "Vencida",
   late: "En mora",
   review: "En revisión",
 };
 
-const shortMonths = [
+export const shortMonths = [
   "ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC",
 ] as const;
 
@@ -146,6 +68,7 @@ export function formatLongDate(value: string): string {
 function getScheduleStatusKind(installment: ScheduleInstallment): ScheduleStatusKind {
   const kinds: Readonly<Record<InstallmentStatus, ScheduleStatusKind>> = {
     PAGADA: "paid",
+    ABONADA: "partial",
     PENDIENTE: "pending",
     VENCIDA: "overdue",
     EN_MORA: "late",
@@ -166,8 +89,9 @@ export type ScheduleItem = Readonly<{
   accessibleLabel: string;
   amount: string;
   status: Readonly<{ kind: ScheduleStatusKind; label: string }>;
+  isNext: boolean;
   paidOnLabel: string | null;
-  /** Se puede tocar para pagar (pendiente, vencida o en mora). */
+  /** Se puede tocar para pagar (pendiente, abonada, vencida o en mora). */
   isPayable: boolean;
 }>;
 
@@ -211,8 +135,14 @@ function toScheduleItem(installment: ScheduleInstallment): ScheduleItem {
     ].filter(Boolean).join(", "),
     amount,
     status: { kind, label: statusLabel },
+    isNext: installment.isNext,
     paidOnLabel,
-    isPayable: kind === "next" || kind === "pending" || kind === "overdue" || kind === "late",
+    isPayable:
+      kind === "next"
+      || kind === "partial"
+      || kind === "pending"
+      || kind === "overdue"
+      || kind === "late",
   };
 }
 
@@ -232,9 +162,12 @@ export function createConsumptionDetailViewModel(
       icon: consumption.icon,
       statusLabel: isPaid ? consumptionStatusPresentation.PAGADO.label : status.label,
       tone: isPaid ? "positive" : status.tone,
-      installmentsSummary: consumption.everyDays
-        ? `${totalLabel} · cada ${consumption.everyDays} días`
-        : totalLabel,
+      installmentsSummary: monthlyDueDay(installments) !== null
+        // TCP (IMOV-619): las cuotas vencen el mismo día de cada mes; "cada 28 días" sería falso.
+        ? `${totalLabel} · el día ${monthlyDueDay(installments)} de cada mes`
+        : consumption.everyDays
+          ? `${totalLabel} · cada ${consumption.everyDays} días`
+          : totalLabel,
       pendingCapital: formatBolivars(debt.allPending?.breakdown.capital.bs ?? "0.00"),
     },
     schedule: [...installments]

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Box, Button, Container, Skeleton, Stack, Typography } from "@mui/material";
 
@@ -18,19 +18,25 @@ import { syncPushSubscription } from "@/features/notifications/push/pushNotifica
 import { getProfilePersonalInfo, ProfileServiceError } from "@/features/profile/services/profile";
 import { PushNotificationsGuide } from "@/features/notifications/push/PushNotificationsGuide";
 import { PwaInstallGuide } from "@/features/pwa/PwaInstallGuide";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { NewBusinessHomeDashboard } from "./components/NewBusinessHomeDashboard";
 import { newBusinessHomeMocks } from "./data/newBusinessHomeMocks";
-import { homeVisualTokens } from "./homeVisualTokens";
 import { createNewBusinessHomeViewModel } from "./newBusinessViewModel";
-import type { HomeDashboardViewModel } from "./newBusinessTypes";
-import { getNewBusinessHomeData, NewBusinessHomeError } from "./services/newBusinessHome";
+import type { HomeDashboardViewModel, NewBusinessHomeData } from "./newBusinessTypes";
+import { getNewBusinessHomeData, getWalletLines, NewBusinessHomeError } from "./services/newBusinessHome";
+import {
+  walletDemoLines,
+  walletDemoSummariesByLine,
+  type WalletCompanyLine,
+} from "./walletLines";
 import { getTimeGreeting } from "./timeGreeting";
 import { canAccessMarketplace } from "./marketplaceAccess";
 import type { OnboardingMasterProgress } from "./types";
 
 export function HomeView() {
   const router = useRouter();
+  const { brand, setBrandId } = useBrandTheme();
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [showMarketplacePromo, setShowMarketplacePromo] = useState(false);
   const [homeViewModel, setHomeViewModel] = useState<HomeDashboardViewModel | null>(null);
@@ -43,6 +49,58 @@ export function HomeView() {
   const [masterOnboardingProgress, setMasterOnboardingProgress] = useState<
     OnboardingMasterProgress | null
   >(null);
+  const [walletLines, setWalletLines] = useState<readonly WalletCompanyLine[]>([]);
+  const [activeLineId, setActiveLineId] = useState<string | null>(null);
+  const [isSwitchingLine, setIsSwitchingLine] = useState(false);
+  const summaryCacheRef = useRef<Map<string, NewBusinessHomeData>>(new Map());
+  const switchControllerRef = useRef<AbortController | null>(null);
+  const isWalletDemoRef = useRef(false);
+
+  const handleSelectLine = useCallback((lineaId: string) => {
+    const selected = walletLines.find((line) => line.lineaId === lineaId);
+    if (!selected) return;
+
+    setActiveLineId(lineaId);
+    setBrandId(selected.brandId);
+
+    const cached = summaryCacheRef.current.get(lineaId);
+    if (cached) {
+      setHomeViewModel(createNewBusinessHomeViewModel(cached));
+      setIsSwitchingLine(false);
+      return;
+    }
+
+    if (isWalletDemoRef.current) {
+      const demoData = walletDemoSummariesByLine[lineaId];
+      if (demoData) {
+        summaryCacheRef.current.set(lineaId, demoData);
+        setHomeViewModel(createNewBusinessHomeViewModel(demoData));
+      }
+      setIsSwitchingLine(false);
+      return;
+    }
+
+    switchControllerRef.current?.abort();
+    const controller = new AbortController();
+    switchControllerRef.current = controller;
+    setIsSwitchingLine(true);
+
+    void getNewBusinessHomeData(controller.signal, lineaId)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        summaryCacheRef.current.set(lineaId, data);
+        setHomeViewModel(createNewBusinessHomeViewModel(data));
+        setIsSwitchingLine(false);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof NewBusinessHomeError && error.type === "unauthenticated") {
+          router.replace(sessionExpiredUrl);
+          return;
+        }
+        setIsSwitchingLine(false);
+      });
+  }, [walletLines, setBrandId, router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,7 +159,27 @@ export function HomeView() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const scenario = new URLSearchParams(window.location.search).get("scenario");
+    const params = new URLSearchParams(window.location.search);
+    const walletMode = params.get("wallet");
+    if (process.env.NODE_ENV !== "production" && walletMode === "demo") {
+      isWalletDemoRef.current = true;
+      queueMicrotask(() => {
+        if (!controller.signal.aborted) {
+          const initialLine = walletDemoLines[walletDemoLines.length - 1];
+          const initialData = walletDemoSummariesByLine[initialLine.lineaId];
+          setWalletLines(walletDemoLines);
+          setActiveLineId(initialLine.lineaId);
+          setBrandId(initialLine.brandId);
+          summaryCacheRef.current.set(initialLine.lineaId, initialData);
+          setHomeViewModel(createNewBusinessHomeViewModel(initialData));
+          setSummaryState("ready");
+          setIsSummaryLoaded(true);
+        }
+      });
+      return () => controller.abort();
+    }
+
+    const scenario = params.get("scenario");
     const mockScenario = scenario && scenario in newBusinessHomeMocks
       ? scenario as keyof typeof newBusinessHomeMocks
       : null;
@@ -119,18 +197,44 @@ export function HomeView() {
       return () => controller.abort();
     }
 
-    void getNewBusinessHomeData(controller.signal)
-      .then((data) => {
+    void Promise.all([
+      getWalletLines(controller.signal).catch(() => [] as WalletCompanyLine[]),
+      getNewBusinessHomeData(controller.signal),
+    ])
+      .then(([lines, defaultData]) => {
         if (controller.signal.aborted) return;
-        setHomeViewModel(createNewBusinessHomeViewModel(data));
+        setWalletLines(lines);
+        if (lines.length > 1) {
+          const firstLine = lines[0];
+          setActiveLineId(firstLine.lineaId);
+          setBrandId(firstLine.brandId);
+          void getNewBusinessHomeData(controller.signal, firstLine.lineaId)
+            .then((lineData) => {
+              if (controller.signal.aborted) return;
+              summaryCacheRef.current.set(firstLine.lineaId, lineData);
+              setHomeViewModel(createNewBusinessHomeViewModel(lineData));
+              setSummaryState("ready");
+              setIsSummaryLoaded(true);
+            })
+            .catch(() => {
+              if (controller.signal.aborted) return;
+              setHomeViewModel(createNewBusinessHomeViewModel(defaultData));
+              setSummaryState("ready");
+              setIsSummaryLoaded(true);
+            });
+          return;
+        }
+        const resolvedBrand = lines.length === 1 ? lines[0].brandId : (defaultData.brand ?? "default");
+        setBrandId(resolvedBrand);
+        setHomeViewModel(createNewBusinessHomeViewModel(defaultData));
         setSummaryState("ready");
         setIsSummaryLoaded(true);
         if (
-          data.onboardingMaster
-          && data.onboardingMaster.completedPhases <= 2
+          defaultData.onboardingMaster
+          && defaultData.onboardingMaster.completedPhases <= 2
           && consumeMasterOnboardingPrompt()
         ) {
-          setMasterOnboardingProgress(data.onboardingMaster);
+          setMasterOnboardingProgress(defaultData.onboardingMaster);
         }
       })
       .catch((error: unknown) => {
@@ -141,8 +245,11 @@ export function HomeView() {
         }
         setSummaryState("error");
       });
-    return () => controller.abort();
-  }, [summaryRetry, router]);
+    return () => {
+      controller.abort();
+      switchControllerRef.current?.abort();
+    };
+  }, [summaryRetry, router, setBrandId]);
 
   useEffect(() => {
     const animationFrame = window.requestAnimationFrame(() => {
@@ -159,7 +266,7 @@ export function HomeView() {
       component="main"
       sx={{
         minHeight: "100dvh",
-        bgcolor: homeVisualTokens.color.surfaceTint,
+        bgcolor: brand.color.surfaceTint,
         pt: "calc(16px + env(safe-area-inset-top))",
         pb: `calc(${APP_BOTTOM_NAVIGATION_HEIGHT + 40}px + env(safe-area-inset-bottom))`,
       }}
@@ -196,11 +303,15 @@ export function HomeView() {
         )}
         {homeViewModel && (
           <NewBusinessHomeDashboard
+            activeLineId={activeLineId}
             greeting={greeting}
+            isSwitchingLine={isSwitchingLine}
             onNotifications={() => router.push("/notifications")}
+            onSelectLine={handleSelectLine}
             unreadNotifications={unreadNotifications}
             showMarketplacePromo={showMarketplacePromo}
             viewModel={homeViewModel}
+            walletLines={walletLines}
           />
         )}
       </Container>

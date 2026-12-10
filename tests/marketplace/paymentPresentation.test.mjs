@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  cleanPayerDocumentNumber,
   getMarketplacePaymentMethods,
   hasInitialPaymentDestination,
   isValidC2pOtp,
   isValidInitialPayment,
   parseC2pOtpResponse,
   parsePurchaseDestination,
+  payerDocumentId,
+  PAYER_DOCUMENT_TYPES,
 } from "../../src/features/marketplace/paymentPresentation.ts";
 
 const pagarA = {
@@ -89,4 +92,31 @@ test("accepts a confirmed C2P OTP response and supports OTP delivery by SMS", ()
   assert.equal(parseC2pOtpResponse({ solicitada: false, otp: "605410" }), null);
   assert.equal(parseC2pOtpResponse({ solicitada: true, otp: "12x4" }), null);
   assert.equal(parseC2pOtpResponse({ id: "01919b3e-...", estado: "INICIAL_APROBADA", etapa: "ESPERANDO_FIRMAS", pagoInicial: { bs: "21038.35" } }), null);
+});
+
+test("el documento del pagador se elige de la lista V, E, J, P y G", () => {
+  assert.deepEqual([...PAYER_DOCUMENT_TYPES], ["V", "E", "J", "P", "G"]);
+});
+
+test("el documento del pagador se compone con el tipo y solo los dígitos", () => {
+  assert.equal(payerDocumentId("J", "123456789"), "J123456789");
+  assert.equal(payerDocumentId("V", "12.345.678"), "V12345678");
+  assert.equal(payerDocumentId("E", "1"), "E1");
+});
+
+test("sin número, el documento del pagador queda vacío porque es opcional", () => {
+  assert.equal(payerDocumentId("V", ""), "");
+  assert.equal(payerDocumentId("V", "abc"), "");
+});
+
+test("el número del documento admite como máximo 9 dígitos", () => {
+  assert.equal(cleanPayerDocumentNumber("12a3456789"), "123456789");
+  assert.equal(cleanPayerDocumentNumber("1234567890"), "123456789");
+  assert.equal(payerDocumentId("G", "1234567890"), "G123456789");
+});
+
+test("el documento compuesto pasa la validación del reporte", () => {
+  for (const type of PAYER_DOCUMENT_TYPES) {
+    assert.match(payerDocumentId(type, "123456789"), /^[VEPJGCvepjgc]-?[0-9]{1,9}$/);
+  }
 });

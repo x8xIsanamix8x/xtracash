@@ -64,6 +64,12 @@ const accessNotificationContent: Readonly<
     title: "Tu sesión ha expirado",
     message: "Por seguridad, inicia sesión nuevamente para continuar.",
   },
+  termsRejected: {
+    closeLabel: "Cerrar aviso de términos no aceptados",
+    title: "Cerramos tu sesión",
+    message:
+      "No aceptaste los nuevos términos y condiciones. Para volver a usar la app, inicia sesión y acéptalos.",
+  },
 };
 
 export function AccessView({

@@ -1,3 +1,5 @@
+import type { BrandId } from "@/theme/brands";
+
 import { formatShortDate } from "../home/newBusinessViewModel";
 import { formatBolivars } from "../home/presentation";
 import { formatInstallmentNumber } from "./presentation";
@@ -36,16 +38,39 @@ function describeOption(option: PaymentOption): string {
   return `${range} · hasta el ${formatShortDate(option.lastDueDate)}`;
 }
 
+/** Habilita abono libre (`MONTO`) para La Mundial / consumos TCP con comisiones activas. */
+export function supportsPartialAmountOption(
+  brandId: BrandId,
+  quote: Pick<PaymentQuote, "nextInstallment" | "allPending">,
+): boolean {
+  return (
+    brandId === "la-mundial"
+    || Number(quote.allPending?.breakdown.commissions?.bs ?? 0) > 0
+    || Number(quote.nextInstallment?.breakdown.commissions?.bs ?? 0) > 0
+  );
+}
+
 /** La opción de `options[]` que cubre `count` cuotas. */
 function optionForCount(quote: PaymentQuote, count: number): PaymentOption | null {
   return quote.options.find((option) => option.installmentCount === count) ?? null;
 }
 
-export function createPaymentChoices(quote: PaymentQuote): PaymentChoices | null {
+export function createPaymentChoices(
+  quote: PaymentQuote,
+  options?: Readonly<{ allowPartialAmount?: boolean }>,
+): PaymentChoices | null {
   if (!quote.hasDebt || quote.allPending === null) return null;
 
   const all = quote.allPending;
   const next = quote.nextInstallment;
+  const partialChoice: PaymentChoice | null = options?.allowPartialAmount
+    ? {
+      kind: "MONTO",
+      label: "Abonar otro monto",
+      amount: "",
+      description: "Aplica a comisiones, intereses, mora y capital",
+    }
+    : null;
 
   if (next === null) {
     return {
@@ -71,7 +96,7 @@ export function createPaymentChoices(quote: PaymentQuote): PaymentChoices | null
   // Con una sola cuota pendiente, "todas" sería la misma cifra.
   if (all.installmentCount <= 1) {
     return {
-      choices: [nextChoice],
+      choices: partialChoice ? [nextChoice, partialChoice] : [nextChoice],
       countRange: null,
       onlyAllPending: false,
       defaultSelection: { option: "PROXIMA" },
@@ -102,6 +127,7 @@ export function createPaymentChoices(quote: PaymentQuote): PaymentChoices | null
     amount: formatBolivars(all.total.bs),
     description: describeOption(all),
   });
+  if (partialChoice) choices.push(partialChoice);
 
   return {
     choices,
@@ -135,6 +161,7 @@ export function getSelectedOption(
 ): PaymentOption | null {
   if (selection.option === "PROXIMA") return quote.nextInstallment;
   if (selection.option === "TODAS") return quote.allPending;
+  if (selection.option === "MONTO") return quote.allPending ?? quote.nextInstallment;
   return optionForCount(quote, selection.installmentCount ?? 0);
 }
 
@@ -153,10 +180,13 @@ function isPositive(amount: string) {
   return Number(amount) > 0;
 }
 
-/** Capital siempre; interés, mora y reactivación solo cuando hay cargo. */
+/** Capital siempre; comisiones, interés, mora y reactivación solo cuando hay cargo. */
 export function createAmountBreakdown(option: PaymentOption): AmountBreakdown {
-  const { capital, interest, lateFee, reconnection } = option.breakdown;
+  const { capital, interest, lateFee, reconnection, commissions } = option.breakdown;
   const lines: BreakdownLine[] = [{ label: "Capital", amount: formatBolivars(capital.bs) }];
+  if (commissions && isPositive(commissions.bs)) {
+    lines.push({ label: "Comisiones", amount: formatBolivars(commissions.bs) });
+  }
   if (isPositive(interest.bs)) lines.push({ label: "Interés generado", amount: formatBolivars(interest.bs) });
   if (isPositive(lateFee.bs)) lines.push({ label: "Mora", amount: formatBolivars(lateFee.bs) });
   if (isPositive(reconnection.bs)) {
@@ -203,7 +233,7 @@ export function parsePaymentSelectionQuery(
   option: string | null | undefined,
   count: string | null | undefined,
 ): PaymentSelection | null {
-  if (option === "PROXIMA" || option === "TODAS") return { option };
+  if (option === "PROXIMA" || option === "TODAS" || option === "MONTO") return { option };
   if (option !== "CUOTAS") return null;
   const installmentCount = Number(count);
   return Number.isInteger(installmentCount) && installmentCount > 0

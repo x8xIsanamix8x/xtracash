@@ -67,6 +67,7 @@ function parseCoreInitiatePaymentRequest(
     amountMinorUnits === null
     || purpose === null
     || hasSavedBeneficiary === hasNewBeneficiary
+    || (value.lineaId !== undefined && !isUuid(value.lineaId))
   ) {
     return null;
   }
@@ -91,7 +92,7 @@ function parseCoreInitiatePaymentRequest(
 
   return recipient === null
     ? null
-    : { amountMinorUnits, ...purpose, recipient };
+    : { amountMinorUnits, ...purpose, recipient, ...(isUuid(value.lineaId) ? { lineaId: value.lineaId } : {}) };
 }
 
 function parseInternalInitiatePaymentRequest(
@@ -103,6 +104,7 @@ function parseInternalInitiatePaymentRequest(
     || (value.amountMinorUnits as number) <= 0
     || purpose === null
     || !isRecord(value.recipient)
+    || (value.lineaId !== undefined && !isUuid(value.lineaId))
   ) {
     return null;
   }
@@ -118,6 +120,7 @@ function parseInternalInitiatePaymentRequest(
 
   return {
     amountMinorUnits: value.amountMinorUnits as number,
+    ...(isUuid(value.lineaId) ? { lineaId: value.lineaId } : {}),
     ...purpose,
     recipient: {
       ...recipient,
