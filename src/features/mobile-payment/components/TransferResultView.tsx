@@ -192,7 +192,7 @@ export function TransferResultView({
                 <ResultRow label="Banco" value={result.bankName} />
                 <ResultRow label="Teléfono" value={phoneLabel} />
                 <Box sx={{ my: 0.25, borderTop: "1px solid", borderColor: "secondary.main" }} />
-                <ResultRow label="Monto enviado" value={formatMinorUnits(sentMinorUnits(result))} />
+                <ResultRow label="Monto enviado" strong value={formatMinorUnits(sentMinorUnits(result))} />
                 <ResultRow
                   label={`Comisión (${formatPercentage(result.feePercentage)})`}
                   value={formatMinorUnits(result.feeMinorUnits)}
@@ -200,7 +200,6 @@ export function TransferResultView({
                 <Box sx={{ my: 0.25, borderTop: "1px solid", borderColor: "secondary.main" }} />
                 <ResultRow
                   label="Total a debitar"
-                  strong
                   value={formatMinorUnits(result.totalMinorUnits)}
                 />
                 <Box sx={{ my: 0.25, borderTop: "1px solid", borderColor: "secondary.main" }} />

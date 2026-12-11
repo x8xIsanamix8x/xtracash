@@ -144,7 +144,7 @@ export function ReviewStep({
         <PrimaryFinancialCard labelledBy="mobile-payment-total-title">
           <Stack spacing={0.5} sx={{ alignItems: "flex-start", textAlign: "left" }}>
             <Typography id="mobile-payment-total-title" sx={{ fontWeight: 700 }}>
-              Total a descontar del disponible
+              Total a enviar
             </Typography>
             <Typography
               sx={{
@@ -155,10 +155,7 @@ export function ReviewStep({
                 overflowWrap: "anywhere",
               }}
             >
-              {totalLabel}
-            </Typography>
-            <Typography sx={{ color: alpha("#fff", 0.85), fontSize: 13, lineHeight: 1.4 }}>
-              Este monto se restará de tu disponible.
+              {receivedLabel ?? amountLabel}
             </Typography>
             <Stack
               direction="row"
