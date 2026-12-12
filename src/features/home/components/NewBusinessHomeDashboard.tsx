@@ -261,7 +261,7 @@ function BalanceCard({
   const actionStyles = {
     minHeight: 48,
     bgcolor: brand.color.ctaBg,
-    color: brand.color.white,
+    color: brand.color.onPrimary ?? brand.color.white,
     fontSize: "1rem",
     fontWeight: 800,
     "&:hover": { bgcolor: brand.color.ctaHoverBg },

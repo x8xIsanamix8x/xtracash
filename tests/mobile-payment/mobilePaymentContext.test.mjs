@@ -43,6 +43,26 @@ test("conserva la identidad de La Mundial por línea y no confunde TCP con empre
   assert.equal(parseMobilePaymentContext({ ...contextPayload, isTcp: true, brandId: "bovem-capital" })?.brandId, "bovem-capital");
 });
 
+test("conserva VIVCA al abrir Pago Móvil y respeta el tipo de servicio recibido", () => {
+  const lineaId = "01a053c5-8c3e-737c-a1b8-79a1a537288d";
+
+  for (const isTcp of [true, false]) {
+    const context = parseMobilePaymentContext({
+      ...contextPayload,
+      lineaId,
+      brandId: "vivca",
+      isTcp,
+    });
+
+    assert.ok(context);
+    assert.equal(context.lineaId, lineaId);
+    assert.equal(context.brandId, "vivca");
+    assert.equal(context.isTcp, isTcp);
+  }
+
+  assert.equal(parseMobilePaymentContext({ ...contextPayload, brandId: "unknown" })?.brandId, "default");
+});
+
 test("rechaza importes y estados no documentados", () => {
   assert.equal(parseMobilePaymentContext({
     ...contextPayload,

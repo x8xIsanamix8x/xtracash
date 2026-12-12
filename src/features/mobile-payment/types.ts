@@ -1,3 +1,5 @@
+import type { BrandId } from "@/theme/brands";
+
 import type { PaymentIconId } from "../payment-purpose/types";
 
 export type MobilePaymentStep = "details" | "review" | "result";
@@ -162,7 +164,7 @@ export type MobilePaymentOptions = Readonly<{
 
 export type MobilePaymentContext = MobilePaymentOptions & Readonly<{
   lineaId: string | null;
-  brandId: "default" | "la-mundial" | "caja-de-ahorro" | "bovem-capital";
+  brandId: BrandId;
   availableBs: string;
   accessStatus: MobilePaymentAccessStatus;
   isTcp: boolean;

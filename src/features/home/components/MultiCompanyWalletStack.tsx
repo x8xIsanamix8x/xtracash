@@ -611,7 +611,7 @@ export function MultiCompanyWalletStack({
                 px: "16px",
                 textTransform: "none",
                 bgcolor: activeTheme.color.ctaBg,
-                color: "#FFFFFF",
+                color: activeTheme.color.onPrimary ?? activeTheme.color.white,
                 fontSize: "0.875rem",
                 fontWeight: 700,
                 letterSpacing: "-0.02em",

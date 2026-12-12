@@ -316,7 +316,7 @@ export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: Mobile
               variant="contained"
               sx={{
                 bgcolor: brand.color.ctaBg,
-                color: isDefault ? "secondary.main" : brand.color.onDark,
+                color: isDefault ? "secondary.main" : (brand.color.onPrimary ?? brand.color.onDark),
                 borderRadius: 8,
                 fontWeight: 800,
                 "&:hover": { bgcolor: ctaHoverBg },

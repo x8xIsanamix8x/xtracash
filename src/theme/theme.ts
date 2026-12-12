@@ -8,7 +8,7 @@ export function createAppTheme(brand: BrandThemeConfig = brandThemes.default) {
       mode: "light",
       primary: {
         main: brand.color.primary,
-        contrastText: brand.color.onDark,
+        contrastText: brand.color.onPrimary ?? brand.color.onDark,
       },
       secondary: {
         main: brand.color.brandDeep,

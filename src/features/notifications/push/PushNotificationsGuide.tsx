@@ -167,7 +167,7 @@ export function PushNotificationsGuide({ autoOpen, onFinished }: PushNotificatio
             minHeight: 48,
             borderRadius: 99,
             bgcolor: brand.color.ctaBg,
-            color: isDefault ? "secondary.main" : brand.color.onDark,
+            color: isDefault ? "secondary.main" : (brand.color.onPrimary ?? brand.color.onDark),
             fontWeight: 800,
             "&:hover": { bgcolor: ctaHoverBg },
             "&.Mui-disabled": { bgcolor: alpha(brand.color.ctaBg, 0.5), color: "rgba(255,255,255,0.7)" },

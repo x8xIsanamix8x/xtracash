@@ -26,9 +26,9 @@ export function AppBackButton({ label, disabled = false, href, onClick }: AppBac
     flexShrink: 0,
     borderRadius: "12px",
     bgcolor: brand.color.accent,
-    color: brand.color.onDark,
+    color: brand.color.onPrimary ?? brand.color.onDark,
     "&:hover, &:active": { bgcolor: brand.color.accent },
-    "&.Mui-disabled": { bgcolor: brand.color.accent, color: brand.color.onDark, opacity: 0.5 },
+    "&.Mui-disabled": { bgcolor: brand.color.accent, color: brand.color.onPrimary ?? brand.color.onDark, opacity: 0.5 },
     "&:focus-visible": {
       outline: `3px solid ${brand.color.navy}`,
       outlineOffset: 2,
