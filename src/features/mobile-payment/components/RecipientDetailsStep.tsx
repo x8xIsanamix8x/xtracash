@@ -485,6 +485,7 @@ export function RecipientDetailsStep({
             <Button
               aria-pressed={action.active}
               disabled={action.disabled}
+              disableRipple
               key={action.id}
               onClick={action.onClick}
               sx={{
@@ -496,22 +497,30 @@ export function RecipientDetailsStep({
                 alignItems: "center",
                 gap: "4px",
                 textTransform: "none",
-                borderRadius: "16px",
-                "&:hover": {
+                bgcolor: "transparent",
+                "&:hover, &:active, &:focus-visible": {
                   bgcolor: "transparent",
+                },
+                "&:hover": {
                   "& .quick-action-circle": {
                     transform: "translateY(-2px)",
                     borderColor: action.active ? brand.color.primary : alpha(brand.color.primary, 0.35),
+                    bgcolor: action.active ? brand.color.primary : alpha(brand.color.primary, 0.08),
                     boxShadow: action.active
                       ? `0 8px 18px ${alpha(brand.color.primary, 0.32)}`
-                      : `0 6px 16px ${alpha(brand.color.primary, 0.12)}`,
+                      : `0 6px 16px ${alpha(brand.color.primary, 0.14)}`,
                   },
                   "& .quick-action-label": {
                     color: brand.color.primary,
                   },
                 },
                 "&:active .quick-action-circle": {
-                  transform: "translateY(0)",
+                  transform: "scale(0.96)",
+                  bgcolor: action.active ? brand.color.primary : alpha(brand.color.primary, 0.14),
+                },
+                "&:focus-visible .quick-action-circle": {
+                  outline: `2px solid ${brand.color.primary}`,
+                  outlineOffset: 2,
                 },
               }}
               type="button"
