@@ -1,8 +1,5 @@
-import {
-  AccountBalanceRounded,
-  EditRounded,
-  ScheduleRounded,
-} from "@mui/icons-material";
+"use client";
+
 import {
   Box,
   Button,
@@ -15,11 +12,11 @@ import { alpha } from "@mui/material/styles";
 
 import { APP_BOTTOM_NAVIGATION_HEIGHT } from "@/components/AppBottomNavigation";
 import { PrimaryFinancialCard } from "@/components/PrimaryFinancialCard";
+import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import {
   formatBsAmount,
   formatDocument,
-  formatPercentage,
   formatPhone,
 } from "../format";
 import { getPaymentIconLabel } from "../paymentPurpose";
@@ -34,6 +31,7 @@ type ReviewStepProps = Readonly<{
   amountLabel: string;
   availableLabel: string;
   bank: Bank;
+  companyName?: string;
   feeLabel: string;
   financing: FinancingPlan;
   iconId: PaymentIconId | null;
@@ -48,44 +46,35 @@ type ReviewStepProps = Readonly<{
   onConfirm: () => void;
 }>;
 
-type ReviewItemProps = Readonly<{
+type ReviewRowProps = Readonly<{
   label: string;
   value: string;
+  strong?: boolean;
 }>;
 
-function ReviewItem({ label, value }: ReviewItemProps) {
-  return (
-    <Box sx={{ minWidth: 0 }}>
-      <Typography
-        component="dt"
-        color="text.secondary"
-        sx={{ fontSize: 12, lineHeight: 1.35 }}
-      >
-        {label}
-      </Typography>
-      <Typography
-        component="dd"
-        sx={{ m: 0, mt: 0.25, color: "secondary.main", fontWeight: 700 }}
-      >
-        {value}
-      </Typography>
-    </Box>
-  );
-}
-
-function ReviewRow({ label, value }: ReviewItemProps) {
+function ReviewRow({ label, value, strong = false }: ReviewRowProps) {
   return (
     <Stack
       component="div"
       direction="row"
       sx={{ alignItems: "baseline", justifyContent: "space-between", gap: 2 }}
     >
-      <Typography component="dt" color="text.secondary" variant="body2">
+      <Typography
+        component="dt"
+        sx={{ color: "#64748B", fontSize: "0.8125rem", fontWeight: strong ? 600 : 500 }}
+      >
         {label}
       </Typography>
       <Typography
         component="dd"
-        sx={{ m: 0, color: "secondary.main", fontWeight: 700, textAlign: "right", flexShrink: 0 }}
+        sx={{
+          m: 0,
+          color: "#0B1141",
+          fontSize: "0.8125rem",
+          fontWeight: strong ? 700 : 600,
+          textAlign: "right",
+          overflowWrap: "anywhere",
+        }}
       >
         {value}
       </Typography>
@@ -95,7 +84,7 @@ function ReviewRow({ label, value }: ReviewItemProps) {
 
 const dueDateFormatter = new Intl.DateTimeFormat("es-VE", {
   day: "2-digit",
-  month: "2-digit",
+  month: "short",
   year: "numeric",
   timeZone: "UTC",
 });
@@ -109,20 +98,15 @@ function formatDueDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : dueDateFormatter.format(date);
 }
 
-function formatDays(value: number) {
-  return `${value} ${value === 1 ? "día" : "días"}`;
-}
-
 export function ReviewStep({
   amountLabel,
-  availableLabel,
   bank,
+  companyName,
   feeLabel,
   financing,
   iconId,
   isSubmitting,
   label,
-  rateLabel,
   recipient,
   totalLabel,
   receivedLabel = null,
@@ -130,307 +114,210 @@ export function ReviewStep({
   onBack,
   onConfirm,
 }: ReviewStepProps) {
-  // TCP: receivedLabel solo viene en TCP; el beneficiario recibe el monto completo y la comisión va en las cuotas.
-  const isTcp = receivedLabel !== null;
-  const dueDay = financing.installments[0]?.dueDate.slice(8);
-  const recipientInitial = recipient.name.trim().charAt(0).toLocaleUpperCase("es");
+  const { brand } = useBrandTheme();
+  const isTcp = receivedLabel !== null || financing.level === 0;
+  const firstInstallment = financing.installments[0];
+  const displayAmount = receivedLabel ?? amountLabel;
+  const originLabel = companyName?.trim() || brand.logo.appName || "Impúlsate";
+  const conceptDisplay = iconId
+    ? `${label} · ${getPaymentIconLabel(iconId)}`
+    : label;
 
   return (
     <Box
       aria-busy={isSubmitting}
       sx={{ flex: 1, display: "flex", flexDirection: "column" }}
     >
-      <Stack sx={{ flex: 1, gap: { xs: 2, sm: "2.1875rem" } }}>
+      <Stack spacing={2} sx={{ flex: 1 }}>
         <PrimaryFinancialCard labelledBy="mobile-payment-total-title">
-          <Stack spacing={0.5} sx={{ alignItems: "flex-start", textAlign: "left" }}>
-            <Typography id="mobile-payment-total-title" sx={{ fontWeight: 700 }}>
-              Total a enviar
+          <Stack spacing={0.75} sx={{ alignItems: "center", textAlign: "center", py: 0.5 }}>
+            <Typography
+              id="mobile-payment-total-title"
+              sx={{ color: alpha("#fff", 0.85), fontSize: "0.8125rem", fontWeight: 500 }}
+            >
+              ¿Confirmas enviar este Pago Móvil?
             </Typography>
             <Typography
               sx={{
-                fontSize: "clamp(1.875rem, 9vw, 2.75rem)",
+                fontSize: "clamp(1.875rem, 8.5vw, 2.25rem)",
                 fontWeight: 800,
-                letterSpacing: "-0.035em",
+                letterSpacing: "-0.03em",
                 lineHeight: 1.1,
                 overflowWrap: "anywhere",
               }}
             >
-              {receivedLabel ?? amountLabel}
+              {displayAmount}
             </Typography>
-            <Stack
-              direction="row"
-              sx={{ width: "100%", pt: 0.75, alignItems: "center", justifyContent: "space-between", gap: 2 }}
+            <Typography
+              sx={{ color: alpha("#fff", 0.88), fontSize: "0.8125rem", fontWeight: 600 }}
             >
-              <Typography sx={{ color: alpha("#fff", 0.76), fontSize: 12 }}>
-                {label}
-              </Typography>
-              {iconId && (
-                <Typography sx={{ color: "#FFD4AA", fontSize: 12, fontWeight: 600 }}>
-                  {getPaymentIconLabel(iconId)}
-                </Typography>
-              )}
-            </Stack>
+              a {recipient.name} · {formatPhone(recipient.phone)}
+            </Typography>
           </Stack>
         </PrimaryFinancialCard>
 
         <Box
           sx={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            borderRadius: "2rem 2rem 0 0",
+            p: 2.25,
+            borderRadius: "20.6px",
             bgcolor: "common.white",
-            boxShadow: "0 0 1.25rem rgba(2, 0, 77, 0.08)",
+            border: "1px solid #E2E5F2",
+            boxShadow: "0 4px 16px rgba(11, 17, 65, 0.05)",
           }}
         >
-          {/* TCP (1dfppz4nr96): el Core manda nivel 0 solo en TCP, que no tiene días sin interés. */}
-          {financing.level === 0 ? null : <Box
-            component="section"
-            aria-labelledby="mobile-payment-interest-free-title"
-            sx={{
-              p: 2,
-              borderRadius: 3,
-              border: "1px solid",
-              borderColor: alpha("#FF7900", 0.35),
-              borderLeft: "4px solid #FF7900",
-              bgcolor: "#FFF3E8",
-              color: "secondary.main",
-            }}
+          <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.25 }}>
+            <ReviewRow label="Origen" value={originLabel} />
+            <ReviewRow
+              label="Documento de identidad"
+              value={formatDocument(recipient.documentType, recipient.documentNumber)}
+            />
+            <ReviewRow label="Banco destino" value={`${bank.code} · ${bank.name}`} />
+            <ReviewRow label="Concepto" value={conceptDisplay} />
+          </Box>
+
+          <Divider sx={{ my: 1.75, borderColor: "#EEF0F6" }} />
+
+          <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.1 }}>
+            {!isLaMundial && (
+              <ReviewRow label={isTcp ? "Monto solicitado" : "Monto a enviar"} value={amountLabel} />
+            )}
+            {!isLaMundial && (
+              <ReviewRow label={isTcp ? "Comisión (en cuotas)" : "Comisión"} value={feeLabel} />
+            )}
+            {isLaMundial && (
+              <ReviewRow label="Monto a enviar" value={displayAmount} />
+            )}
+            <ReviewRow label="Total a descontar" strong value={totalLabel} />
+          </Box>
+
+          {recipient.saveToDirectory && (
+            <Typography sx={{ mt: 1.5, color: "#64748B", fontSize: "0.75rem" }}>
+              Se guardará en tu directorio como “{recipient.name}” al completarse el pago.
+            </Typography>
+          )}
+        </Box>
+
+        <Box
+          component="section"
+          aria-labelledby="mobile-payment-plan-title"
+          sx={{
+            p: 2,
+            borderRadius: "20.6px",
+            bgcolor: alpha(brand.color.primary, 0.08),
+            border: `1px solid ${alpha(brand.color.primary, 0.25)}`,
+          }}
+        >
+          <Typography
+            component="h2"
+            id="mobile-payment-plan-title"
+            sx={{ color: brand.color.primary, fontSize: "0.8125rem", fontWeight: 700, mb: 0.5 }}
           >
-            <Stack direction="row" spacing={1.25} sx={{ alignItems: "flex-start" }}>
-              <ScheduleRounded aria-hidden="true" sx={{ mt: 0.25, fontSize: 28, flexShrink: 0 }} />
-              <Box sx={{ minWidth: 0 }}>
-                <Typography
-                  component="h2"
-                  id="mobile-payment-interest-free-title"
-                  sx={{ fontSize: "1.125rem", fontWeight: 800, lineHeight: 1.3 }}
-                >
-                  {formatDays(financing.interestFreeDays)} sin intereses
+            {isTcp ? "Resumen de línea TCP" : "Plan de financiamiento generado"}
+          </Typography>
+          {isTcp ? (
+            <Typography sx={{ color: "#0B1141", fontSize: "0.8125rem", lineHeight: 1.45 }}>
+              Tu corte mensual es el día 14 y puedes pagar hasta el día 21 de cada mes para mantener tu línea activa.
+            </Typography>
+          ) : (
+            <Stack spacing={0.35}>
+              <Typography sx={{ color: "#0B1141", fontSize: "0.8125rem", fontWeight: 600, lineHeight: 1.45 }}>
+                {financing.installmentCount}{" "}
+                {financing.installmentCount === 1 ? "cuota" : "cuotas"}
+                {firstInstallment
+                  ? ` de ${formatBsAmount(firstInstallment.amountBs)} · Vence ${formatDueDate(firstInstallment.dueDate)}`
+                  : ` · Plazo total de ${financing.totalTermDays} días`}
+              </Typography>
+              {financing.interestFreeDays > 0 && (
+                <Typography sx={{ color: "#4B5563", fontSize: "0.75rem", lineHeight: 1.4 }}>
+                  Incluye {financing.interestFreeDays}{" "}
+                  {financing.interestFreeDays === 1 ? "día" : "días"} sin intereses.
                 </Typography>
-                <Typography sx={{ mt: 0.75, fontSize: 14, lineHeight: 1.5 }}>
-                  Luego de este periodo, se comenzarán a generar los intereses correspondientes.
-                </Typography>
-              </Box>
+              )}
             </Stack>
-          </Box>}
+          )}
+        </Box>
 
-          <Stack spacing={2.5} sx={{ p: 2, pb: 1 }}>
+        <Box
+          sx={{
+            position: { xs: "sticky", md: "static" },
+            zIndex: 2,
+            bottom: {
+              xs: `calc(${APP_BOTTOM_NAVIGATION_HEIGHT}px + env(safe-area-inset-bottom))`,
+              md: "auto",
+            },
+            mt: "auto",
+            pt: 1.5,
+            pb: 2,
+            bgcolor: brand.color.surfaceTint,
+          }}
+        >
+          {isSubmitting && (
             <Stack
+              aria-live="polite"
+              role="status"
               direction="row"
-              sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}
+              spacing={1}
+              sx={{
+                mb: 1.5,
+                alignItems: "center",
+                justifyContent: "center",
+                p: 1.25,
+                borderRadius: "14px",
+                bgcolor: alpha(brand.color.primary, 0.1),
+              }}
             >
-              <Box>
-                <Typography
-                  component="h2"
-                  variant="h6"
-                  sx={{ color: "secondary.main", fontWeight: 700 }}
-                >
-                  Revisa los datos
-                </Typography>
-                <Typography color="text.secondary" variant="body2">
-                  Confirma que todo esté correcto.
-                </Typography>
-              </Box>
-              <Button
-                disabled={isSubmitting}
-                onClick={onBack}
-                startIcon={<EditRounded />}
-                type="button"
-                variant="text"
-              >
-                Editar
-              </Button>
+              <CircularProgress aria-hidden="true" size={20} />
+              <Typography sx={{ color: "#0B1141", fontSize: "0.875rem", fontWeight: 600 }}>
+                Confirmando transferencia…
+              </Typography>
             </Stack>
-
-            <Box
-              sx={(theme) => ({
-                p: 1.5,
-                borderRadius: 3,
-                bgcolor: alpha(theme.palette.primary.main, 0.06),
-              })}
-            >
-              <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                <Box
-                  aria-hidden="true"
-                  sx={{
-                    width: 44,
-                    height: 44,
-                    flexShrink: 0,
-                    display: "grid",
-                    placeItems: "center",
-                    borderRadius: "50%",
-                    bgcolor: "primary.main",
-                    color: "common.white",
-                    fontSize: 17,
-                    fontWeight: 700,
-                  }}
-                >
-                  {recipientInitial}
-                </Box>
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ color: "secondary.main", fontWeight: 700 }}>
-                    {recipient.name}
-                  </Typography>
-                  <Typography color="text.secondary" variant="body2">
-                    {bank.code} · {bank.name}
-                  </Typography>
-                </Box>
-              </Stack>
-              <Box
-                component="dl"
-                sx={{
-                  m: 0,
-                  mt: 1.5,
-                  display: "grid",
-                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                  gap: 1.5,
-                }}
-              >
-                <ReviewItem
-                  label="Documento"
-                  value={formatDocument(recipient.documentType, recipient.documentNumber)}
-                />
-                <ReviewItem label="Teléfono" value={formatPhone(recipient.phone)} />
-              </Box>
-            </Box>
-
-            <Divider />
-
-            <Stack spacing={1.5}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                <AccountBalanceRounded color="primary" />
-                <Typography
-                  component="h2"
-                  variant="h6"
-                  sx={{ color: "secondary.main", fontWeight: 700 }}
-                >
-                  Detalle del pago
-                </Typography>
-              </Stack>
-              <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.25 }}>
-                {!isLaMundial && <ReviewRow label={isTcp ? "Monto solicitado" : "Monto a enviar"} value={amountLabel} />}
-                {!isLaMundial && <ReviewRow label={isTcp ? "Comisión (se suma a tus cuotas)" : "Comisión"} value={feeLabel} />}
-                {isLaMundial
-                  ? <ReviewRow label="Monto a enviar" value={receivedLabel ?? amountLabel} />
-                  : isTcp && <ReviewRow label="Recibe tu beneficiario" value={receivedLabel ?? ""} />}
-                <ReviewRow label="Total a descontar del disponible" value={totalLabel} />
-              </Box>
-              {recipient.saveToDirectory && (
-                <Typography color="text.secondary" variant="body2">
-                  Se guardará en tu directorio como “{recipient.name}” después de una operación exitosa.
-                </Typography>
-              )}
-            </Stack>
-
-            {!isLaMundial && <Divider />}
-
-            {!isLaMundial && <Stack spacing={2}>
-              <Box>
-                <Typography
-                  component="h2"
-                  variant="h6"
-                  sx={{ color: "secondary.main", fontWeight: 700 }}
-                >
-                  Plan de financiamiento
-                </Typography>
-                <Typography color="text.secondary" variant="body2">
-                  Resumen de las condiciones de tu pago.
-                </Typography>
-              </Box>
-
-              <Box
-                component="dl"
-                sx={{
-                  m: 0,
-                  display: "grid",
-                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                  gap: 1,
-                }}
-              >
-                {[
-                  ["Cuotas", String(financing.installmentCount)],
-                  isTcp && dueDay
-                    ? ["Vencen", `El día ${Number(dueDay)}`]
-                    : ["Plazo", `${financing.paymentEveryDays} días`],
-                ].map(([itemLabel, value]) => (
-                  <Box
-                    key={itemLabel}
-                    sx={(theme) => ({
-                      minWidth: 0,
-                      p: 1.25,
-                      borderRadius: 2.5,
-                      bgcolor: alpha(theme.palette.primary.main, 0.06),
-                      textAlign: "center",
-                    })}
-                  >
-                    <Typography color="text.secondary" sx={{ fontSize: 11 }}>
-                      {itemLabel}
-                    </Typography>
-                    <Typography sx={{ color: "secondary.main", fontWeight: 800 }}>
-                      {value}
-                    </Typography>
-                  </Box>
-                ))}
-              </Box>
-
-              {isTcp && (
-                <Typography color="text.secondary" variant="body2">
-                  Cada cuota ya incluye el interés y las comisiones. Paga hasta el día 21 de cada mes para mantener tu línea activa.
-                </Typography>
-              )}
-
-              <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.25 }}>
-                <ReviewRow label="Deuda financiada" value={formatBsAmount(financing.debtBs)} />
-                <ReviewRow label="Plazo total" value={formatDays(financing.totalTermDays)} />
-                {isTcp
-                  ? <ReviewRow label="Interés mensual, incluido en cada cuota" value={formatPercentage(financing.monthlyInterestRate)} />
-                  : <ReviewRow label="Interés diario" value={formatPercentage(financing.dailyInterestRate)} />}
-              </Box>
-            </Stack>}
-          </Stack>
-
+          )}
           <Box
             sx={{
-              position: { xs: "sticky", md: "static" },
-              zIndex: 2,
-              bottom: {
-                xs: `calc(${APP_BOTTOM_NAVIGATION_HEIGHT}px + env(safe-area-inset-bottom))`,
-                md: "auto",
-              },
-              mt: "auto",
-              p: 2,
-              pt: 1.5,
-              bgcolor: "common.white",
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 1.5,
             }}
           >
-            {isSubmitting && (
-              <Stack
-                aria-live="polite"
-                role="status"
-                direction="row"
-                spacing={1}
-                sx={(theme) => ({
-                  mb: 1.5,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  p: 1.5,
-                  borderRadius: 2.5,
-                  bgcolor: alpha(theme.palette.primary.main, 0.08),
-                })}
-              >
-                <CircularProgress aria-hidden="true" size={22} />
-                <Typography>Confirmando transferencia…</Typography>
-              </Stack>
-            )}
+            <Button
+              disabled={isSubmitting}
+              fullWidth
+              onClick={onBack}
+              sx={{
+                borderRadius: "40px",
+                minHeight: 54,
+                bgcolor: "common.white",
+                color: brand.color.primary,
+                border: "1.5px solid #E2E5F2",
+                fontSize: "1rem",
+                fontWeight: 700,
+                textTransform: "none",
+                "&:hover": {
+                  bgcolor: "#F8FAFC",
+                  borderColor: brand.color.primary,
+                },
+              }}
+              type="button"
+              variant="outlined"
+            >
+              Cancelar
+            </Button>
             <Button
               disabled={isSubmitting}
               fullWidth
               onClick={onConfirm}
-              sx={{ borderRadius: 8, minHeight: 48 }}
+              sx={{
+                borderRadius: "40px",
+                minHeight: 54,
+                fontSize: "1rem",
+                fontWeight: 700,
+                textTransform: "none",
+                boxShadow: "none",
+              }}
               type="button"
               variant="contained"
             >
-              {isSubmitting ? "Confirmando transferencia…" : "Confirmar Pago Móvil"}
+              {isSubmitting ? "Enviando…" : "Aceptar"}
             </Button>
           </Box>
         </Box>

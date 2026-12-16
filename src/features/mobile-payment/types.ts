@@ -11,7 +11,7 @@ export type MobilePaymentAccessStatus =
   | "suspended"
   | "blocked";
 
-export type RecipientMode = "choice" | "manual" | "directory";
+export type RecipientMode = "choice" | "manual" | "directory" | "self";
 
 export type { PaymentIconId } from "../payment-purpose/types";
 

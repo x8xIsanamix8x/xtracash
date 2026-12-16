@@ -88,8 +88,8 @@ export function validateDetails({
       fieldOrder.push("phone");
     }
 
-    if (!manualRecipient.name.trim()) {
-      errors.name = "Ingresa el nombre del destinatario.";
+    if (manualRecipient.saveToDirectory && !manualRecipient.name.trim()) {
+      errors.name = "Ingresa el nombre del contacto.";
       fieldOrder.push("name");
     }
   }

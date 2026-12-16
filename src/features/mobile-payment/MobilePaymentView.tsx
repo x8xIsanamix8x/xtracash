@@ -41,15 +41,21 @@ import {
   getMobilePaymentRestrictionMessage,
   isMobilePaymentAccessAllowed,
 } from "./accessStatus";
+import { getProfilePersonalInfo } from "@/features/profile/services/profile";
+import type { ProfilePersonalInfo } from "@/features/profile/types";
 import {
   DirectoryDialog,
   type DirectoryFocusDestination,
   type DirectoryFocusRequest,
 } from "./components/DirectoryDialog";
-import { AddRecipientDialog } from "./components/AddRecipientDialog";
+import { PasteOrQrDialog } from "./components/PasteOrQrDialog";
 import { RecipientDetailsStep } from "./components/RecipientDetailsStep";
 import { ReviewStep } from "./components/ReviewStep";
 import { TransferResultView } from "./components/TransferResultView";
+import {
+  parsePastedPaymentData,
+  type ParsedPaymentClipboard,
+} from "./parsePastedPaymentData";
 import {
   formatAmountOnBlur,
   formatBsAmount,
@@ -172,13 +178,45 @@ function initiationErrorMessage(error: MobilePaymentServiceError) {
 }
 
 
+const SELF_ACCOUNT_BANK_STORAGE_KEY = "impulsate.mobilePayment.selfBankCode";
+
+function normalizeVenezuelanPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("58") && digits.length === 12) {
+    return `0${digits.slice(2)}`;
+  }
+  return digits.slice(0, 11);
+}
+
+function readStoredSelfBankCode(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.sessionStorage.getItem(SELF_ACCOUNT_BANK_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeStoredSelfBankCode(bankCode: string) {
+  if (typeof window === "undefined") return;
+  try {
+    if (bankCode) {
+      window.sessionStorage.setItem(SELF_ACCOUNT_BANK_STORAGE_KEY, bankCode);
+    } else {
+      window.sessionStorage.removeItem(SELF_ACCOUNT_BANK_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
 export function MobilePaymentView() {
   const router = useRouter();
   const { brand, brandId, setBrandId } = useBrandTheme();
   const [contextStatus, setContextStatus] =
     useState<PaymentContextStatus>("loading");
   const [step, setStep] = useState<MobilePaymentStep>("details");
-  const [recipientMode, setRecipientMode] = useState<RecipientMode>("choice");
+  const [recipientMode, setRecipientMode] = useState<RecipientMode>("manual");
   const [manualRecipient, setManualRecipient] =
     useState<ManualRecipientData>(initialManualRecipient);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
@@ -198,7 +236,9 @@ export function MobilePaymentView() {
   const [focusRequest, setFocusRequest] = useState(0);
   const [lineError, setLineError] = useState("");
   const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
-  const [isAddRecipientOpen, setIsAddRecipientOpen] = useState(false);
+  const [pasteOrQrMode, setPasteOrQrMode] = useState<"paste" | "qr" | null>(null);
+  const [selfProfile, setSelfProfile] = useState<ProfilePersonalInfo | null>(null);
+  const [isLoadingSelfProfile, setIsLoadingSelfProfile] = useState(false);
   const [suppressDirectoryFocusRestore, setSuppressDirectoryFocusRestore] =
     useState(false);
   const [directoryEntries, setDirectoryEntries] =
@@ -252,10 +292,29 @@ export function MobilePaymentView() {
       };
     }
 
-    if (recipientMode === "manual" || recipientMode === "choice") {
+    if (recipientMode === "self") {
+      const fallbackName = manualRecipient.name.trim()
+        || selfProfile?.fullName.trim()
+        || `${manualRecipient.documentType}-${manualRecipient.documentNumber}`;
       return {
         id: null,
-        name: manualRecipient.name.trim(),
+        name: fallbackName,
+        bankCode: manualRecipient.bankCode,
+        documentType: manualRecipient.documentType,
+        documentNumber: manualRecipient.documentNumber,
+        phone: manualRecipient.phone,
+        saveToDirectory: false,
+      };
+    }
+
+    if (recipientMode === "manual" || recipientMode === "choice") {
+      const fallbackName = manualRecipient.name.trim()
+        || (manualRecipient.documentNumber
+          ? `${manualRecipient.documentType}-${manualRecipient.documentNumber}`
+          : "");
+      return {
+        id: null,
+        name: fallbackName,
         bankCode: manualRecipient.bankCode,
         documentType: manualRecipient.documentType,
         documentNumber: manualRecipient.documentNumber,
@@ -265,7 +324,7 @@ export function MobilePaymentView() {
     }
 
     return null;
-  }, [manualRecipient, recipientMode, selectedContact]);
+  }, [manualRecipient, recipientMode, selectedContact, selfProfile]);
 
   const loadPaymentContext = useCallback(() => {
     contextRequestRef.current?.abort();
@@ -406,24 +465,112 @@ export function MobilePaymentView() {
     clearDetailsError("recipient");
   };
 
-  const openAddRecipient = useCallback(() => {
-    if (recipientMode !== "manual") {
-      setManualRecipient(initialManualRecipient);
-      setSelectedContactId(null);
-    }
+  const applySelfProfile = useCallback((profile: ProfilePersonalInfo) => {
+    const normalizedDocType = profile.documentType.trim().toUpperCase().startsWith("J") ? "J" : "V";
+    const normalizedDocNumber = profile.documentNumber.replace(/\D/g, "").slice(0, 9);
+    const normalizedPhone = normalizeVenezuelanPhone(profile.phone);
+    const storedBank = readStoredSelfBankCode();
+    const validStoredBank = banks.some((b) => b.code === storedBank) ? storedBank : "";
+
+    setSelectedContactId(null);
+    setManualRecipient({
+      bankCode: validStoredBank,
+      documentType: normalizedDocType,
+      documentNumber: normalizedDocNumber,
+      phone: normalizedPhone,
+      saveToDirectory: false,
+      name: profile.fullName.trim(),
+    });
+    setRecipientMode("self");
+    setDetailsErrors((current) => (current.amount ? { amount: current.amount } : {}));
+    setFocusField(null);
     setLineError("");
-    setIsAddRecipientOpen(true);
-  }, [recipientMode]);
+  }, [banks]);
 
-  const closeAddRecipient = () => {
-    if (!isInitiating) setIsAddRecipientOpen(false);
-  };
+  const selectSelfAccount = useCallback(() => {
+    if (recipientMode === "self") {
+      setRecipientMode("manual");
+      setManualRecipient(initialManualRecipient);
+      setDetailsErrors((current) => (current.amount ? { amount: current.amount } : {}));
+      return;
+    }
 
-  const completeAddRecipient = () => {
+    if (selfProfile) {
+      applySelfProfile(selfProfile);
+      return;
+    }
+
+    if (contextStatus === "preview") {
+      const previewProfile: ProfilePersonalInfo = {
+        fullName: "Titular Impúlsate",
+        documentType: "V",
+        documentNumber: "20500000",
+        email: "titular@impulsate.app",
+        phone: "04141234567",
+      };
+      setSelfProfile(previewProfile);
+      applySelfProfile(previewProfile);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsLoadingSelfProfile(true);
+    void getProfilePersonalInfo(controller.signal)
+      .then((profile) => {
+        if (controller.signal.aborted) return;
+        setSelfProfile(profile);
+        applySelfProfile(profile);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setNavigationNotice("No pudimos cargar tus datos personales. Ingresa tus datos manualmente.");
+      })
+      .finally(() => {
+        setIsLoadingSelfProfile(false);
+      });
+  }, [applySelfProfile, contextStatus, recipientMode, selfProfile]);
+
+  const applyParsedClipboard = useCallback((parsed: ParsedPaymentClipboard) => {
     setSelectedContactId(null);
     setRecipientMode("manual");
-    closeAddRecipient();
-  };
+    setManualRecipient((current) => ({
+      ...current,
+      ...(parsed.bankCode ? { bankCode: parsed.bankCode } : {}),
+      ...(parsed.documentType ? { documentType: parsed.documentType } : {}),
+      ...(parsed.documentNumber ? { documentNumber: parsed.documentNumber } : {}),
+      ...(parsed.phone ? { phone: parsed.phone } : {}),
+    }));
+    if (parsed.amount) {
+      setAmount(parsed.amount);
+    }
+    setDetailsErrors({});
+    setLineError("");
+    setNavigationNotice("Datos aplicados al formulario.");
+  }, []);
+
+  const handlePasteData = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.clipboard?.readText) {
+      setPasteOrQrMode("paste");
+      return;
+    }
+
+    void navigator.clipboard.readText()
+      .then((text) => {
+        const parsed = parsePastedPaymentData(text, banks);
+        if (parsed.bankCode || parsed.phone || parsed.documentNumber || parsed.amount) {
+          applyParsedClipboard(parsed);
+          return;
+        }
+        setPasteOrQrMode("paste");
+      })
+      .catch(() => {
+        setPasteOrQrMode("paste");
+      });
+  }, [applyParsedClipboard, banks]);
+
+  const openQr = useCallback(() => {
+    setPasteOrQrMode("qr");
+  }, []);
 
   const fillRecipientFromContact = (contactId: string) => {
     const contact = directoryEntries.find((entry) => entry.id === contactId);
@@ -444,10 +591,6 @@ export function MobilePaymentView() {
     if (!fillRecipientFromContact(contactId)) return;
     setSuppressDirectoryFocusRestore(true);
     setIsDirectoryOpen(false);
-  };
-
-  const selectVisibleContact = (contactId: string) => {
-    fillRecipientFromContact(contactId);
   };
 
   const requestDeleteContact = (
@@ -493,7 +636,7 @@ export function MobilePaymentView() {
         });
         if (selectedContactId === contactId) {
           setSelectedContactId(null);
-          setRecipientMode("choice");
+          setRecipientMode("manual");
           setManualRecipient(initialManualRecipient);
         }
         setNavigationNotice(`Se eliminó a ${contactName} del directorio`);
@@ -558,7 +701,7 @@ export function MobilePaymentView() {
 
   const changeRecipient = () => {
     setStep("details");
-    setRecipientMode("choice");
+    setRecipientMode("manual");
     setSelectedContactId(null);
     setManualRecipient(initialManualRecipient);
     setInitiatedPayment(null);
@@ -572,7 +715,9 @@ export function MobilePaymentView() {
     value: string | boolean,
   ) => {
     if (manualRecipient[field] === value) return;
-    if (recipientMode !== "manual") {
+    if (recipientMode === "self" && field === "bankCode" && typeof value === "string") {
+      writeStoredSelfBankCode(value);
+    } else if (recipientMode !== "manual") {
       setSelectedContactId(null);
       setRecipientMode("manual");
     }
@@ -817,7 +962,7 @@ export function MobilePaymentView() {
     paymentRequestRef.current?.abort();
     paymentRequestRef.current = null;
     setStep("details");
-    setRecipientMode("choice");
+    setRecipientMode("manual");
     setManualRecipient(initialManualRecipient);
     setSelectedContactId(null);
     setPurpose({ concept: "", iconId: null });
@@ -829,7 +974,17 @@ export function MobilePaymentView() {
     setIsConfirming(false);
     setInitiatedPayment(null);
     setTransferResult(null);
-    setIsAddRecipientOpen(false);
+    setPasteOrQrMode(null);
+  };
+
+  const startNewPayment = () => {
+    resetTransaction();
+    loadPaymentContext();
+  };
+
+  const viewInstallments = () => {
+    resetTransaction();
+    router.push("/installments");
   };
 
   const retryPaymentContext = () => {
@@ -845,9 +1000,17 @@ export function MobilePaymentView() {
     router.replace("/home");
   };
 
+  const hasManualRecipientData = Boolean(
+    manualRecipient.bankCode
+    || manualRecipient.documentNumber
+    || manualRecipient.phone
+    || manualRecipient.name.trim()
+    || manualRecipient.saveToDirectory,
+  );
   const hasEnteredPaymentData = hasMobilePaymentProgress({
     amount,
     concept: purpose.concept,
+    hasManualRecipientData,
     recipientMode,
     selectedContactId,
     selectedIcon: purpose.iconId,
@@ -951,6 +1114,7 @@ export function MobilePaymentView() {
           errors={detailsErrors}
           focusField={focusField}
           focusRequest={focusRequest}
+          isLoadingSelfProfile={isLoadingSelfProfile}
           isSubmitting={isInitiating}
           isPreview={contextStatus === "preview"}
           manualRecipient={manualRecipient}
@@ -963,15 +1127,17 @@ export function MobilePaymentView() {
           onContinue={continueToReview}
           onManualChange={updateManualRecipient}
           onOpenDirectory={openDirectory}
-          onOpenAddRecipient={openAddRecipient}
-          onSelectContact={selectVisibleContact}
+          onOpenQr={openQr}
+          onPasteData={handlePasteData}
           onSelectIcon={(iconId) => {
             setPurpose((current) => ({ ...current, iconId }));
             setLineError("");
           }}
+          onSelectSelf={selectSelfAccount}
           recipientMode={recipientMode}
           selectedContact={selectedContact}
           selectedIcon={purpose.iconId}
+          selfDisplayName={selfProfile?.fullName ?? ""}
           submitError={lineError}
         />
       );
@@ -983,6 +1149,7 @@ export function MobilePaymentView() {
           amountLabel={formatBsAmount(initiatedPayment.amountBs)}
           availableLabel={formatBsAmount(initiatedPayment.availableBs)}
           bank={reviewBank}
+          companyName={brand.logo.appName}
           feeLabel={`${formatBsAmount(initiatedPayment.feeBs)} (${formatPercentage(initiatedPayment.feePercentage)})`}
           financing={initiatedPayment.financing}
           iconId={initiatedPayment.iconId}
@@ -1003,9 +1170,18 @@ export function MobilePaymentView() {
     }
 
     if (step === "result" && transferResult) {
+      const planSummary = initiatedPayment
+        ? isTcp || initiatedPayment.financing.level === 0
+          ? "Línea TCP · Corte día 14"
+          : `${initiatedPayment.financing.installmentCount} ${initiatedPayment.financing.installmentCount === 1 ? "cuota" : "cuotas"}`
+        : null;
       return (
         <TransferResultView
+          companyName={brand.logo.appName}
           onBackHome={returnHome}
+          onNewPayment={startNewPayment}
+          onViewInstallments={viewInstallments}
+          planSummary={planSummary}
           result={transferResult}
           titleRef={resultTitleRef}
         />
@@ -1076,7 +1252,13 @@ export function MobilePaymentView() {
               tabIndex={step === "result" ? undefined : -1}
               sx={{ color: "secondary.main", fontSize: "1rem", fontWeight: 600 }}
             >
-              {step === "review" ? "Confirmar pago" : "Usar disponible"}
+              {step === "review"
+                ? "Verifica tu operación"
+                : step === "details" && recipientMode === "self"
+                  ? "Usar disponible · A mi cuenta"
+                  : step === "details" && recipientMode === "directory"
+                    ? "Usar disponible · Pago Móvil"
+                    : "Usar disponible"}
             </Typography>
             <Box sx={{ width: "2.75rem", display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
               {brandId === "default" ? (
@@ -1158,17 +1340,11 @@ export function MobilePaymentView() {
         suppressDeleteFocusRestore={suppressDeleteFocusRestore}
       />
 
-      <AddRecipientDialog
+      <PasteOrQrDialog
         banks={banks}
-        errors={detailsErrors}
-        focusField={focusField}
-        focusRequest={focusRequest}
-        isSubmitting={isInitiating}
-        manualRecipient={manualRecipient}
-        onClose={closeAddRecipient}
-        onDone={completeAddRecipient}
-        onManualChange={updateManualRecipient}
-        open={isAddRecipientOpen}
+        mode={pasteOrQrMode}
+        onApply={applyParsedClipboard}
+        onClose={() => setPasteOrQrMode(null)}
       />
 
       <Dialog
