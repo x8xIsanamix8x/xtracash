@@ -2,11 +2,10 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import {
-  CheckCircleRounded,
-  ContactsRounded,
-  ContentPasteRounded,
+  AccountBoxOutlined,
+  AssignmentOutlined,
   KeyboardArrowDownRounded,
-  PersonRounded,
+  PersonOutlineRounded,
   QrCodeScannerRounded,
   VisibilityOffRounded,
   VisibilityRounded,
@@ -16,7 +15,6 @@ import {
   Box,
   Button,
   Checkbox,
-  FormControlLabel,
   IconButton,
   InputBase,
   MenuItem,
@@ -33,7 +31,6 @@ import {
   formatAmountInput,
   formatAmountOnBlur,
   formatDocument,
-  formatPhone,
   getBank,
   parseAmountToMinorUnits,
 } from "../format";
@@ -50,7 +47,6 @@ import type {
   RecipientMode,
 } from "../types";
 import { PaymentIconSelector } from "./PaymentIconSelector";
-import { MobilePaymentGuide } from "./MobilePaymentGuide";
 
 type RecipientDetailsStepProps = Readonly<{
   amount: string;
@@ -87,20 +83,78 @@ type RecipientDetailsStepProps = Readonly<{
   onSelectIcon: (icon: PaymentIconId | null) => void;
 }>;
 
-const fieldBoxSx = (hasError: boolean) => ({
-  minHeight: 62,
-  px: 2,
-  py: 1,
-  borderRadius: "16px",
+function formatDocumentDigitsInput(digits: string): string {
+  const clean = digits.replace(/\D/g, "").slice(0, 9);
+  if (!clean) return "";
+  return clean.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function formatPhoneDigitsInput(digits: string): string {
+  const clean = digits.replace(/\D/g, "").slice(0, 11);
+  if (clean.length <= 4) return clean;
+  if (clean.length <= 7) return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+  return `${clean.slice(0, 4)}-${clean.slice(4, 7)}-${clean.slice(7)}`;
+}
+
+function computeCaretAfterFormatting(
+  rawValue: string,
+  rawCaret: number,
+  formattedValue: string,
+): number {
+  const leftSlice = rawValue.slice(0, rawCaret);
+  const digitsBefore = leftSlice.replace(/\D/g, "").length;
+  const hadDecimalBefore = leftSlice.includes(",")
+    || (formattedValue.includes(",") && leftSlice.includes("."));
+
+  if (digitsBefore === 0 && !hadDecimalBefore) {
+    return 0;
+  }
+
+  let seenDigits = 0;
+  let passedComma = false;
+
+  for (let i = 0; i < formattedValue.length; i += 1) {
+    const ch = formattedValue[i];
+    if (ch === ",") {
+      passedComma = true;
+      if (hadDecimalBefore && seenDigits >= digitsBefore) {
+        return i + 1;
+      }
+    } else if (/\d/.test(ch)) {
+      seenDigits += 1;
+      if (seenDigits === digitsBefore) {
+        if (hadDecimalBefore && !passedComma) {
+          const commaPos = formattedValue.indexOf(",", i + 1);
+          if (commaPos !== -1) return commaPos + 1;
+        }
+        return i + 1;
+      }
+    }
+  }
+
+  return formattedValue.length;
+}
+
+const interactiveFieldSx = (hasError: boolean, primaryColor: string, radius = "16px") => ({
+  height: 62,
+  px: "18px",
+  py: "10px",
+  borderRadius: radius,
   bgcolor: "common.white",
-  border: "1.5px solid",
+  border: "1px solid",
   borderColor: hasError ? "error.main" : "#E2E5F2",
   display: "flex",
   flexDirection: "column",
   justifyContent: "center",
-  transition: "border-color 150ms ease",
+  transition: "border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease",
+  "&:hover": {
+    borderColor: hasError ? "error.main" : "#B8C1DC",
+  },
   "&:focus-within": {
-    borderColor: hasError ? "error.main" : "primary.main",
+    borderColor: hasError ? "error.main" : primaryColor,
+    boxShadow: hasError
+      ? "0 0 0 3px rgba(239, 68, 68, 0.12)"
+      : `0 0 0 3px ${alpha(primaryColor, 0.12)}`,
   },
 });
 
@@ -108,15 +162,20 @@ function SummaryRow({ label, value }: Readonly<{ label: string; value: string }>
   return (
     <Stack
       direction="row"
-      sx={{ alignItems: "baseline", justifyContent: "space-between", gap: 1.5 }}
+      sx={{
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 1.5,
+        py: "7px",
+      }}
     >
-      <Typography sx={{ color: "#64748B", fontSize: "0.75rem", fontWeight: 500, flexShrink: 0 }}>
+      <Typography sx={{ color: "#64748B", fontSize: "12px", fontWeight: 400, flexShrink: 0 }}>
         {label}
       </Typography>
       <Typography
         sx={{
           color: "#0B1141",
-          fontSize: "0.8125rem",
+          fontSize: "12px",
           fontWeight: 600,
           textAlign: "right",
           overflowWrap: "anywhere",
@@ -167,16 +226,25 @@ export function RecipientDetailsStep({
   const phoneRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  const accessCopy = accessStatus === "active"
-    ? { label: "Disponible", indicatorColor: "#32D74B" }
-    : accessStatus === "suspended"
-      ? { label: "Suspendido", indicatorColor: "#FFD60A" }
-      : { label: "Bloqueado", indicatorColor: "#FF453A" };
   const restrictionMessage = getMobilePaymentRestrictionMessage(accessStatus);
   const recipientBank = getBank(banks, manualRecipient.bankCode);
   const selectedContactBank = selectedContact ? getBank(banks, selectedContact.bankCode) : undefined;
   const isSelectedCardMode = (recipientMode === "directory" && selectedContact !== null)
     || recipientMode === "self";
+
+  const amountMinorUnits = parseAmountToMinorUnits(amount);
+  const hasAmount = amountMinorUnits !== null && amountMinorUnits > 0;
+  const isRecipientComplete = recipientMode === "directory"
+    ? selectedContact !== null
+    : recipientMode === "self"
+      ? Boolean(manualRecipient.bankCode && manualRecipient.documentNumber && manualRecipient.phone)
+      : Boolean(
+          manualRecipient.bankCode
+          && manualRecipient.documentNumber.trim().length >= 6
+          && manualRecipient.phone.trim().length === 11
+          && (!manualRecipient.saveToDirectory || manualRecipient.name.trim().length > 0),
+        );
+  const canSubmit = accessStatus === "active" && !isSubmitting && hasAmount && isRecipientComplete;
 
   useEffect(() => {
     if (focusField === null) return;
@@ -204,17 +272,20 @@ export function RecipientDetailsStep({
     input: HTMLInputElement | HTMLTextAreaElement,
   ) => {
     const selectionStart = input.selectionStart ?? rawValue.length;
-    const wasAtEnd = selectionStart === rawValue.length;
-    const distanceFromEnd = rawValue.length - selectionStart;
-    const formattedValue = formatAmountInput(rawValue);
+    const formattedValue = formatAmountInput(rawValue, amount);
     onAmountChange(formattedValue, parseAmountToMinorUnits(formattedValue));
 
     window.requestAnimationFrame(() => {
-      const nextCaretPosition = wasAtEnd
-        ? formattedValue.length
-        : Math.max(0, formattedValue.length - distanceFromEnd);
-      input.setSelectionRange(nextCaretPosition, nextCaretPosition);
+      const nextCaret = computeCaretAfterFormatting(rawValue, selectionStart, formattedValue);
+      input.setSelectionRange(nextCaret, nextCaret);
     });
+  };
+
+  const handleAmountFocus = () => {
+    if (amount.endsWith(",00")) {
+      const unwrapped = amount.slice(0, -3);
+      onAmountChange(unwrapped, parseAmountToMinorUnits(unwrapped));
+    }
   };
 
   const completeAmountFormat = () => {
@@ -228,7 +299,7 @@ export function RecipientDetailsStep({
       label: "A mi cuenta",
       active: recipientMode === "self",
       disabled: isSubmitting || isLoadingSelfProfile,
-      icon: <PersonRounded sx={{ fontSize: 26 }} />,
+      icon: <PersonOutlineRounded sx={{ fontSize: 24 }} />,
       onClick: () => {
         setIsEditingSelfBank(false);
         onSelectSelf();
@@ -239,7 +310,7 @@ export function RecipientDetailsStep({
       label: "Contactos",
       active: recipientMode === "directory",
       disabled: isSubmitting,
-      icon: <ContactsRounded sx={{ fontSize: 24 }} />,
+      icon: <AccountBoxOutlined sx={{ fontSize: 23 }} />,
       onClick: onOpenDirectory,
     },
     {
@@ -247,7 +318,7 @@ export function RecipientDetailsStep({
       label: "Escanear QR",
       active: false,
       disabled: isSubmitting,
-      icon: <QrCodeScannerRounded sx={{ fontSize: 24 }} />,
+      icon: <QrCodeScannerRounded sx={{ fontSize: 23 }} />,
       onClick: onOpenQr,
     },
     {
@@ -255,81 +326,18 @@ export function RecipientDetailsStep({
       label: "Pegar datos",
       active: false,
       disabled: isSubmitting,
-      icon: <ContentPasteRounded sx={{ fontSize: 24 }} />,
+      icon: <AssignmentOutlined sx={{ fontSize: 23 }} />,
       onClick: onPasteData,
     },
   ];
 
-  const amountField = (
-    <Box>
-      <Box
-        sx={{
-          minHeight: 62,
-          px: 2,
-          py: 1,
-          borderRadius: "20.6px",
-          bgcolor: "common.white",
-          border: "1.5px solid",
-          borderColor: errors.amount ? "error.main" : "#DADEE9",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          transition: "border-color 150ms ease",
-          "&:focus-within": {
-            borderColor: errors.amount ? "error.main" : "primary.main",
-          },
-        }}
-      >
-        <Typography
-          component="label"
-          htmlFor="mobile-payment-amount"
-          sx={{ color: "#4B5563", fontSize: "0.75rem", fontWeight: 500, lineHeight: 1.2 }}
-        >
-          Monto a enviar (Bs.)
-        </Typography>
-        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mt: 0.25 }}>
-          <Typography
-            component="span"
-            sx={{ color: "#111827", fontSize: "1.0625rem", fontWeight: 700, flexShrink: 0 }}
-          >
-            Bs.
-          </Typography>
-          <InputBase
-            disabled={isSubmitting}
-            fullWidth
-            id="mobile-payment-amount"
-            inputProps={{ inputMode: "decimal", "aria-label": "Monto a enviar en bolívares" }}
-            inputRef={amountRef}
-            name="amount"
-            onBlur={completeAmountFormat}
-            onChange={(event) => updateAmount(event.target.value, event.target)}
-            placeholder="0,00"
-            sx={{
-              color: "#111827",
-              fontSize: "1.125rem",
-              fontWeight: 700,
-              "& input": { p: 0 },
-              "& input::placeholder": { color: "#9CA3AF", opacity: 1 },
-            }}
-            value={amount}
-          />
-        </Stack>
-      </Box>
-      {errors.amount && (
-        <Typography color="error" role="alert" sx={{ display: "block", mt: 0.5, px: 1 }} variant="caption">
-          {errors.amount}
-        </Typography>
-      )}
-    </Box>
-  );
-
   const bankSelectField = (
     <Box ref={bankRef}>
-      <Box sx={fieldBoxSx(Boolean(errors.bankCode))}>
+      <Box sx={interactiveFieldSx(Boolean(errors.bankCode), brand.color.primary)}>
         <Typography
           component="label"
           htmlFor="mobile-payment-bank"
-          sx={{ color: "#4B5563", fontSize: "0.75rem", fontWeight: 500, lineHeight: 1.2 }}
+          sx={{ color: "#4B5563", fontSize: "12px", fontWeight: 500, lineHeight: 1.2 }}
         >
           Banco destino
         </Typography>
@@ -347,8 +355,8 @@ export function RecipientDetailsStep({
           renderValue={(selected) => {
             if (!selected) {
               return (
-                <Typography component="span" sx={{ color: "#9CA3AF", fontSize: "0.9375rem", fontWeight: 500 }}>
-                  Selecciona el banco
+                <Typography component="span" sx={{ color: "#7C8696", fontSize: "16px", fontWeight: 400 }}>
+                  Selecciona un banco
                 </Typography>
               );
             }
@@ -356,11 +364,12 @@ export function RecipientDetailsStep({
             return bank ? `${bank.code} · ${bank.name}` : String(selected);
           }}
           sx={{
-            mt: 0.25,
+            mt: "2px",
             color: "#111827",
-            fontSize: "0.9375rem",
+            fontSize: "16px",
             fontWeight: 600,
-            "& .MuiSelect-select": { p: 0, pr: "24px !important" },
+            "& .MuiSelect-select": { p: 0, pr: "26px !important", lineHeight: 1.3 },
+            "& .MuiSelect-icon": { color: "#64748B", fontSize: 20, right: -2 },
             "& .MuiOutlinedInput-notchedOutline": { border: "none" },
           }}
           value={manualRecipient.bankCode}
@@ -386,73 +395,144 @@ export function RecipientDetailsStep({
       component="form"
       noValidate
       onSubmit={submitDetails}
-      sx={{ flex: 1, display: "flex", flexDirection: "column", pb: 2.5 }}
+      sx={{ flex: 1, display: "flex", flexDirection: "column", pb: 2 }}
     >
-      <Stack spacing={2.25} sx={{ flex: 1 }}>
-        <PrimaryFinancialCard labelledBy="mobile-payment-available-title">
-          <Stack spacing={0.25} sx={{ alignItems: "flex-start", textAlign: "left" }}>
-            <Stack
-              direction="row"
-              sx={{ width: "100%", alignItems: "center", justifyContent: "space-between", gap: 1 }}
-            >
-              <Typography
-                id="mobile-payment-available-title"
-                sx={{ display: "flex", alignItems: "center", gap: 0.75, fontSize: "0.875rem", fontWeight: 700 }}
-              >
-                {accessCopy.label}
-                <Box
-                  aria-hidden="true"
-                  component="span"
-                  sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: accessCopy.indicatorColor }}
-                />
+      <Stack spacing="20px" sx={{ flex: 1 }}>
+        {accessStatus !== "active" && (
+          <PrimaryFinancialCard labelledBy="mobile-payment-available-title">
+            <Stack spacing={0.5} sx={{ alignItems: "flex-start", textAlign: "left" }}>
+              <Typography id="mobile-payment-available-title" sx={{ fontSize: "0.875rem", fontWeight: 700 }}>
+                {accessStatus === "suspended" ? "Suspendido" : "Bloqueado"}
               </Typography>
-              <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                {isPreview && (
-                  <Typography sx={{ color: "#FFD4AA", fontSize: 11, fontWeight: 600 }}>
-                    Vista previa
-                  </Typography>
-                )}
-                <IconButton
-                  aria-label={hideBalance ? "Mostrar saldo disponible" : "Ocultar saldo disponible"}
-                  onClick={() => setHideBalance((current) => !current)}
-                  size="small"
-                  sx={{ color: "common.white", p: 0.5 }}
-                  type="button"
-                >
-                  {hideBalance ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}
-                </IconButton>
-                <MobilePaymentGuide autoOpen={accessStatus === "active"} disabled={isSubmitting} isTcp={isTcp} />
-              </Stack>
+              <Typography sx={{ fontSize: "1.5rem", fontWeight: 800 }}>
+                {availableLabel}
+              </Typography>
             </Stack>
-            <Typography
-              sx={{
-                fontSize: "clamp(1.625rem, 7.5vw, 2.25rem)",
-                fontWeight: 800,
-                letterSpacing: "-0.03em",
-                lineHeight: 1.15,
-                overflowWrap: "anywhere",
-              }}
-            >
-              {hideBalance ? "Bs. ••••••" : availableLabel}
-            </Typography>
-          </Stack>
-        </PrimaryFinancialCard>
+          </PrimaryFinancialCard>
+        )}
 
         {restrictionMessage && (
-          <Alert aria-live="assertive" role="alert" severity={accessStatus === "blocked" ? "error" : "warning"}>
+          <Alert aria-live="assertive" role="alert" severity={accessStatus === "blocked" ? "error" : "warning"} sx={{ borderRadius: "16px" }}>
             {restrictionMessage}
           </Alert>
         )}
 
-        {!isSelectedCardMode && amountField}
+        {/* InputMontoBs — siempre arriba, igual que en Figma 01, 02 y 03 */}
+        <Box>
+          <Box
+            sx={{
+              ...interactiveFieldSx(Boolean(errors.amount), brand.color.primary, "20.6px"),
+              borderColor: errors.amount ? "error.main" : "#DADEE9",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1.5,
+            }}
+          >
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography
+                component="label"
+                htmlFor="mobile-payment-amount"
+                sx={{ display: "block", color: "#4B5563", fontSize: "12px", fontWeight: 500, lineHeight: 1.2 }}
+              >
+                Monto a enviar (Bs.)
+              </Typography>
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: "baseline", mt: "2px" }}>
+                <Typography
+                  component="span"
+                  sx={{
+                    color: amount ? "#111827" : "#7C8696",
+                    fontSize: "16px",
+                    fontWeight: amount ? 600 : 400,
+                    flexShrink: 0,
+                    transition: "color 120ms ease",
+                  }}
+                >
+                  Bs.
+                </Typography>
+                <InputBase
+                  disabled={isSubmitting}
+                  fullWidth
+                  id="mobile-payment-amount"
+                  inputProps={{ inputMode: "decimal", "aria-label": "Monto a enviar en bolívares" }}
+                  inputRef={amountRef}
+                  name="amount"
+                  onBlur={completeAmountFormat}
+                  onChange={(event) => updateAmount(event.target.value, event.target)}
+                  onFocus={handleAmountFocus}
+                  placeholder="0,00"
+                  sx={{
+                    color: "#111827",
+                    fontSize: "16px",
+                    fontWeight: 600,
+                    "& input": { p: 0, lineHeight: 1.3 },
+                    "& input::placeholder": {
+                      color: "#7C8696",
+                      fontWeight: 400,
+                      opacity: 1,
+                    },
+                  }}
+                  value={amount}
+                />
+              </Stack>
+            </Box>
 
+            <Stack
+              direction="row"
+              spacing={0.25}
+              sx={{
+                alignItems: "center",
+                flexShrink: 0,
+                px: 1,
+                py: 0.4,
+                borderRadius: "999px",
+                bgcolor: alpha(brand.color.primary, 0.07),
+              }}
+            >
+              <Typography
+                sx={{
+                  color: brand.color.primary,
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {isPreview ? "Preview · " : "Disp. "}
+                {hideBalance ? "Bs. ••••" : availableLabel}
+              </Typography>
+              <IconButton
+                aria-label={hideBalance ? "Mostrar saldo disponible" : "Ocultar saldo disponible"}
+                onClick={() => setHideBalance((current) => !current)}
+                size="small"
+                sx={{
+                  p: 0.25,
+                  color: brand.color.primary,
+                  "&:hover": { bgcolor: alpha(brand.color.primary, 0.12) },
+                }}
+                type="button"
+              >
+                {hideBalance
+                  ? <VisibilityOffRounded sx={{ fontSize: 14 }} />
+                  : <VisibilityRounded sx={{ fontSize: 14 }} />}
+              </IconButton>
+            </Stack>
+          </Box>
+          {errors.amount && (
+            <Typography color="error" role="alert" sx={{ display: "block", mt: 0.5, px: 1 }} variant="caption">
+              {errors.amount}
+            </Typography>
+          )}
+        </Box>
+
+        {/* 4 Accesos rápidos circulares (64×64) */}
         <Box
           aria-label="Accesos rápidos de Pago Móvil"
           role="group"
           sx={{
-            display: "grid",
-            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-            gap: 1,
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            width: "100%",
           }}
         >
           {quickActions.map((action) => (
@@ -463,44 +543,66 @@ export function RecipientDetailsStep({
               onClick={action.onClick}
               sx={{
                 p: 0,
-                minWidth: 0,
+                width: 68,
+                minWidth: 64,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                gap: 0.75,
+                gap: "4px",
                 textTransform: "none",
-                "&:hover": { bgcolor: "transparent" },
+                borderRadius: "16px",
+                "&:hover": {
+                  bgcolor: "transparent",
+                  "& .quick-action-circle": {
+                    transform: "translateY(-2px)",
+                    borderColor: action.active ? brand.color.primary : alpha(brand.color.primary, 0.35),
+                    boxShadow: action.active
+                      ? `0 8px 18px ${alpha(brand.color.primary, 0.32)}`
+                      : `0 6px 16px ${alpha(brand.color.primary, 0.12)}`,
+                  },
+                  "& .quick-action-label": {
+                    color: brand.color.primary,
+                  },
+                },
+                "&:active .quick-action-circle": {
+                  transform: "translateY(0)",
+                },
               }}
               type="button"
               variant="text"
             >
               <Box
+                className="quick-action-circle"
                 sx={{
-                  width: 60,
-                  height: 60,
-                  borderRadius: "50%",
+                  width: 64,
+                  height: 64,
+                  borderRadius: "32px",
                   display: "grid",
                   placeItems: "center",
                   bgcolor: action.active ? brand.color.primary : "common.white",
                   color: action.active ? "common.white" : brand.color.primary,
-                  border: "1.5px solid",
+                  border: "1px solid",
                   borderColor: action.active ? brand.color.primary : "#E2E5F2",
                   boxShadow: action.active
-                    ? `0 6px 16px ${alpha(brand.color.primary, 0.28)}`
-                    : "0 2px 8px rgba(11, 17, 65, 0.05)",
-                  transition: "all 150ms ease",
+                    ? `0 6px 16px ${alpha(brand.color.primary, 0.26)}`
+                    : "0 1px 3px rgba(11, 17, 65, 0.04)",
+                  transition: "transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease",
                 }}
               >
                 {action.icon}
               </Box>
               <Typography
+                className="quick-action-label"
                 component="span"
                 sx={{
-                  fontSize: "0.6875rem",
-                  fontWeight: action.active ? 700 : 500,
+                  fontSize: "11px",
+                  fontWeight: action.active ? 600 : 500,
                   color: action.active ? brand.color.primary : "#64748B",
-                  lineHeight: 1.2,
+                  lineHeight: 1.25,
+                  letterSpacing: "-0.06px",
                   textAlign: "center",
+                  whiteSpace: "nowrap",
+                  transition: "color 160ms ease",
                 }}
               >
                 {action.label}
@@ -510,29 +612,31 @@ export function RecipientDetailsStep({
         </Box>
 
         {recipientMode === "directory" && selectedContact ? (
-          <Stack spacing={1.5}>
+          /* Pantalla 02: Contacto seleccionado */
+          <Stack spacing="10px">
             <Box
               sx={{
-                p: 2,
+                px: "18px",
+                py: "16px",
                 borderRadius: "20.6px",
                 bgcolor: "common.white",
                 border: `1.5px solid ${brand.color.primary}`,
-                boxShadow: "0 4px 16px rgba(11, 17, 65, 0.06)",
               }}
             >
               <Stack
                 direction="row"
-                sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1 }}
+                sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: "10px" }}
               >
                 <Box
                   sx={{
-                    px: 1.25,
-                    py: 0.35,
-                    borderRadius: "999px",
+                    px: "10px",
+                    py: "4px",
+                    borderRadius: "10px",
                     bgcolor: alpha(brand.color.primary, 0.1),
                     color: brand.color.primary,
-                    fontSize: "0.6875rem",
+                    fontSize: "11px",
                     fontWeight: 700,
+                    letterSpacing: "-0.06px",
                   }}
                 >
                   Contacto seleccionado
@@ -543,11 +647,16 @@ export function RecipientDetailsStep({
                   size="small"
                   sx={{
                     minWidth: 0,
-                    p: 0,
-                    fontSize: "0.8125rem",
-                    fontWeight: 700,
+                    px: 1,
+                    py: 0.25,
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                    fontWeight: 600,
                     textTransform: "none",
                     color: brand.color.primary,
+                    "&:hover": {
+                      bgcolor: alpha(brand.color.primary, 0.08),
+                    },
                   }}
                   type="button"
                   variant="text"
@@ -556,12 +665,20 @@ export function RecipientDetailsStep({
                 </Button>
               </Stack>
 
-              <Typography sx={{ color: "#0B1141", fontSize: "1.0625rem", fontWeight: 700, mb: 1.25 }}>
+              <Typography
+                sx={{
+                  color: "#0B1141",
+                  fontSize: "17px",
+                  fontWeight: 700,
+                  letterSpacing: "-0.1px",
+                  mb: "6px",
+                }}
+              >
                 {selectedContact.name}
               </Typography>
 
-              <Stack spacing={0.75}>
-                <SummaryRow label="Teléfono" value={formatPhone(selectedContact.phone)} />
+              <Box>
+                <SummaryRow label="Teléfono" value={formatPhoneDigitsInput(selectedContact.phone)} />
                 <SummaryRow
                   label="Documento"
                   value={formatDocument(selectedContact.documentType, selectedContact.documentNumber)}
@@ -572,70 +689,104 @@ export function RecipientDetailsStep({
                     ? `${selectedContactBank.code} · ${selectedContactBank.name}`
                     : selectedContact.bankCode}
                 />
-              </Stack>
+              </Box>
             </Box>
 
-            {amountField}
-          </Stack>
-        ) : recipientMode === "self" ? (
-          <Stack spacing={1.5}>
+            {/* Tarjeta resumen de monto + plan estimado (Figma 2407:9539) */}
             <Box
               sx={{
-                p: 2,
+                px: "16px",
+                py: "12px",
+                borderRadius: "20.6px",
+                bgcolor: "common.white",
+                border: "1px solid #E2E5F2",
+              }}
+            >
+              <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+                <Typography sx={{ color: "#64748B", fontSize: "12px", fontWeight: 500 }}>
+                  Monto a enviar (Bs.)
+                </Typography>
+                <Typography sx={{ color: "#0B1141", fontSize: "22px", fontWeight: 700, letterSpacing: "-0.13px" }}>
+                  Bs. {amount ? formatAmountOnBlur(amount) : "0,00"}
+                </Typography>
+              </Stack>
+              <Typography sx={{ mt: "6px", color: "#067647", fontSize: "11px", fontWeight: 600 }}>
+                {isTcp
+                  ? "Línea TCP · Corte mensual el día 14"
+                  : "Plan estimado: verás tus cuotas exactas al revisar"}
+              </Typography>
+            </Box>
+          </Stack>
+        ) : recipientMode === "self" ? (
+          /* Pantalla 03: Pago a mi cuenta */
+          <Stack spacing="10px">
+            <Box
+              sx={{
+                px: "18px",
+                py: "16px",
                 borderRadius: "20.6px",
                 bgcolor: "common.white",
                 border: "1.5px solid #12B76A",
-                boxShadow: "0 4px 16px rgba(18, 183, 106, 0.08)",
               }}
             >
               <Stack
                 direction="row"
-                sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1 }}
+                sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: "10px" }}
               >
-                <Stack
-                  direction="row"
-                  spacing={0.5}
+                <Box
                   sx={{
-                    alignItems: "center",
-                    px: 1.25,
-                    py: 0.35,
-                    borderRadius: "999px",
+                    px: "10px",
+                    py: "4px",
+                    borderRadius: "10px",
                     bgcolor: "#E9FCF2",
                     color: "#067647",
-                    fontSize: "0.6875rem",
+                    fontSize: "11px",
                     fontWeight: 700,
+                    letterSpacing: "-0.06px",
                   }}
                 >
-                  <CheckCircleRounded sx={{ fontSize: 14 }} />
-                  <span>Titular verificado · 1 tap</span>
-                </Stack>
+                  Titular verificado · 1 tap
+                </Box>
                 <Button
                   disabled={isSubmitting}
                   onClick={() => setIsEditingSelfBank((current) => !current)}
                   size="small"
                   sx={{
                     minWidth: 0,
-                    p: 0,
-                    fontSize: "0.8125rem",
-                    fontWeight: 700,
+                    px: 1,
+                    py: 0.25,
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                    fontWeight: 600,
                     textTransform: "none",
-                    color: "#067647",
+                    color: brand.color.primary,
+                    "&:hover": {
+                      bgcolor: alpha(brand.color.primary, 0.08),
+                    },
                   }}
                   type="button"
                   variant="text"
                 >
-                  {isEditingSelfBank ? "Listo" : "Cambiar banco"}
+                  {isEditingSelfBank ? "Cerrar bancos" : "Cambiar banco"}
                 </Button>
               </Stack>
 
-              <Typography sx={{ color: "#0B1141", fontSize: "1.0625rem", fontWeight: 700, mb: 1.25 }}>
+              <Typography
+                sx={{
+                  color: "#0B1141",
+                  fontSize: "17px",
+                  fontWeight: 700,
+                  letterSpacing: "-0.1px",
+                  mb: "6px",
+                }}
+              >
                 {selfDisplayName ? `${selfDisplayName} (Mi cuenta)` : "Mi cuenta"}
               </Typography>
 
-              <Stack spacing={0.75}>
+              <Box>
                 <SummaryRow
                   label="Mi teléfono"
-                  value={manualRecipient.phone ? formatPhone(manualRecipient.phone) : "Pendiente"}
+                  value={manualRecipient.phone ? formatPhoneDigitsInput(manualRecipient.phone) : "Pendiente"}
                 />
                 <SummaryRow
                   label="Mi cédula"
@@ -647,79 +798,129 @@ export function RecipientDetailsStep({
                   label="Mi banco destino"
                   value={recipientBank
                     ? `${recipientBank.code} · ${recipientBank.name}`
-                    : "Selecciona tu banco"}
+                    : "Selecciona un banco"}
                 />
-              </Stack>
+              </Box>
             </Box>
 
             {(!manualRecipient.bankCode || isEditingSelfBank) && bankSelectField}
-            {amountField}
+
+            {/* Tarjeta resumen Monto a recibir (Bs.) (Figma 2407:9614) */}
+            <Box
+              sx={{
+                px: "16px",
+                py: "12px",
+                borderRadius: "20.6px",
+                bgcolor: "common.white",
+                border: "1px solid #E2E5F2",
+              }}
+            >
+              <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+                <Typography sx={{ color: "#64748B", fontSize: "12px", fontWeight: 500 }}>
+                  Monto a recibir (Bs.)
+                </Typography>
+                <Typography sx={{ color: "#0B1141", fontSize: "22px", fontWeight: 700, letterSpacing: "-0.13px" }}>
+                  Bs. {amount ? formatAmountOnBlur(amount) : "0,00"}
+                </Typography>
+              </Stack>
+              <Typography sx={{ mt: "6px", color: "#067647", fontSize: "11px", fontWeight: 600 }}>
+                {isTcp
+                  ? "Línea TCP · Corte mensual el día 14"
+                  : "Plan estimado: verás tus cuotas exactas al revisar"}
+              </Typography>
+            </Box>
           </Stack>
         ) : (
-          <Stack spacing={1.25}>
+          /* Pantalla 01: Formulario directo */
+          <Stack spacing="10px">
             {bankSelectField}
 
+            {/* Documento de identidad — fila horizontal: [V v] | [Documento de identidad / Ej. 12.345.678] */}
             <Box>
-              <Box sx={fieldBoxSx(Boolean(errors.documentNumber))}>
-                <Typography
-                  component="label"
-                  htmlFor="mobile-payment-document"
-                  sx={{ color: "#4B5563", fontSize: "0.75rem", fontWeight: 500, lineHeight: 1.2 }}
-                >
-                  Documento de identidad
-                </Typography>
-                <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mt: 0.35 }}>
-                  <Select
-                    aria-label="Tipo de documento"
-                    disabled={isSubmitting}
-                    onChange={(event) => onManualChange("documentType", event.target.value as DocumentType)}
-                    sx={{
-                      minWidth: 58,
-                      height: 30,
-                      borderRadius: "10px",
-                      bgcolor: alpha(brand.color.primary, 0.1),
+              <Box
+                sx={{
+                  ...interactiveFieldSx(Boolean(errors.documentNumber), brand.color.primary),
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "flex-start",
+                  pl: "14px",
+                  pr: "16px",
+                  gap: "12px",
+                }}
+              >
+                <Select
+                  IconComponent={KeyboardArrowDownRounded}
+                  aria-label="Tipo de documento"
+                  disabled={isSubmitting}
+                  onChange={(event) => onManualChange("documentType", event.target.value as DocumentType)}
+                  sx={{
+                    height: 32,
+                    borderRadius: "12px",
+                    bgcolor: alpha(brand.color.primary, 0.1),
+                    color: brand.color.primary,
+                    fontSize: "14px",
+                    fontWeight: 700,
+                    flexShrink: 0,
+                    transition: "background-color 150ms ease",
+                    "&:hover": {
+                      bgcolor: alpha(brand.color.primary, 0.17),
+                    },
+                    "& .MuiSelect-select": {
+                      py: "6px",
+                      pl: "10px",
+                      pr: "24px !important",
+                      lineHeight: 1.2,
+                    },
+                    "& .MuiSelect-icon": {
                       color: brand.color.primary,
-                      fontSize: "0.875rem",
-                      fontWeight: 700,
-                      "& .MuiSelect-select": {
-                        py: 0.25,
-                        pl: 1.25,
-                        pr: "24px !important",
-                      },
-                      "& .MuiSelect-icon": {
-                        color: brand.color.primary,
-                        right: 4,
-                      },
-                      "& .MuiOutlinedInput-notchedOutline": { border: "none" },
-                    }}
-                    value={manualRecipient.documentType}
-                    variant="outlined"
+                      fontSize: 16,
+                      right: 5,
+                    },
+                    "& .MuiOutlinedInput-notchedOutline": { border: "none" },
+                  }}
+                  value={manualRecipient.documentType}
+                  variant="outlined"
+                >
+                  <MenuItem value="V">V</MenuItem>
+                  <MenuItem value="J">J</MenuItem>
+                </Select>
+
+                <Box aria-hidden="true" sx={{ width: "1px", height: 28, bgcolor: "#DADEE9", flexShrink: 0 }} />
+
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography
+                    component="label"
+                    htmlFor="mobile-payment-document"
+                    sx={{ display: "block", color: "#4B5563", fontSize: "12px", fontWeight: 500, lineHeight: 1.2 }}
                   >
-                    <MenuItem value="V">V</MenuItem>
-                    <MenuItem value="J">J</MenuItem>
-                  </Select>
-                  <Box aria-hidden="true" sx={{ width: "1px", height: 24, bgcolor: "#DADEE9", flexShrink: 0 }} />
+                    Documento de identidad
+                  </Typography>
                   <InputBase
                     disabled={isSubmitting}
                     fullWidth
                     id="mobile-payment-document"
-                    inputProps={{ inputMode: "numeric", maxLength: 9 }}
+                    inputProps={{ inputMode: "numeric", maxLength: 11 }}
                     inputRef={documentRef}
                     name="documentNumber"
                     onChange={(event) =>
                       onManualChange("documentNumber", event.target.value.replace(/\D/g, "").slice(0, 9))
                     }
-                    placeholder="Ej. 12345678"
+                    placeholder="Ej. 12.345.678"
                     sx={{
+                      mt: "2px",
                       color: "#111827",
-                      fontSize: "1rem",
+                      fontSize: "16px",
                       fontWeight: 600,
-                      "& input": { p: 0 },
-                      "& input::placeholder": { color: "#9CA3AF", opacity: 1 },
+                      "& input": { p: 0, lineHeight: 1.3 },
+                      "& input::placeholder": {
+                        color: "#7C8696",
+                        fontWeight: 400,
+                        opacity: 1,
+                      },
                     }}
-                    value={manualRecipient.documentNumber}
+                    value={formatDocumentDigitsInput(manualRecipient.documentNumber)}
                   />
-                </Stack>
+                </Box>
               </Box>
               {errors.documentNumber && (
                 <Typography color="error" role="alert" sx={{ display: "block", mt: 0.5, px: 1 }} variant="caption">
@@ -728,12 +929,13 @@ export function RecipientDetailsStep({
               )}
             </Box>
 
+            {/* Teléfono del beneficiario */}
             <Box>
-              <Box sx={fieldBoxSx(Boolean(errors.phone))}>
+              <Box sx={interactiveFieldSx(Boolean(errors.phone), brand.color.primary)}>
                 <Typography
                   component="label"
                   htmlFor="mobile-payment-phone"
-                  sx={{ color: "#4B5563", fontSize: "0.75rem", fontWeight: 500, lineHeight: 1.2 }}
+                  sx={{ color: "#555B66", fontSize: "12px", fontWeight: 500, lineHeight: 1.2 }}
                 >
                   Teléfono del beneficiario
                 </Typography>
@@ -741,22 +943,26 @@ export function RecipientDetailsStep({
                   disabled={isSubmitting}
                   fullWidth
                   id="mobile-payment-phone"
-                  inputProps={{ inputMode: "tel", maxLength: 11 }}
+                  inputProps={{ inputMode: "tel", maxLength: 13 }}
                   inputRef={phoneRef}
                   name="phone"
                   onChange={(event) =>
                     onManualChange("phone", event.target.value.replace(/\D/g, "").slice(0, 11))
                   }
-                  placeholder="0414-0000000"
+                  placeholder="Ej. 0414-000-0000"
                   sx={{
-                    mt: 0.25,
+                    mt: "2px",
                     color: "#111827",
-                    fontSize: "1rem",
+                    fontSize: "16px",
                     fontWeight: 600,
-                    "& input": { p: 0 },
-                    "& input::placeholder": { color: "#9CA3AF", opacity: 1 },
+                    "& input": { p: 0, lineHeight: 1.3 },
+                    "& input::placeholder": {
+                      color: "#7C8696",
+                      fontWeight: 400,
+                      opacity: 1,
+                    },
                   }}
-                  value={manualRecipient.phone}
+                  value={formatPhoneDigitsInput(manualRecipient.phone)}
                 />
               </Box>
               {errors.phone && (
@@ -766,40 +972,59 @@ export function RecipientDetailsStep({
               )}
             </Box>
 
+            {/* Guardar contacto (Figma 2407:9466: título + subtítulo) */}
             <Box
+              component="label"
               sx={{
-                px: 1.5,
-                py: 0.75,
+                height: 62,
+                px: "14px",
+                py: "10px",
                 borderRadius: "16px",
                 bgcolor: "common.white",
-                border: "1.5px solid #E2E5F2",
+                border: "1px solid",
+                borderColor: manualRecipient.saveToDirectory
+                  ? alpha(brand.color.primary, 0.45)
+                  : "#E2E5F2",
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                cursor: isSubmitting ? "default" : "pointer",
+                userSelect: "none",
+                transition: "border-color 160ms ease, background-color 160ms ease",
+                "&:hover": {
+                  borderColor: isSubmitting ? "#E2E5F2" : "#B8C1DC",
+                  bgcolor: isSubmitting ? "common.white" : "#FCFCFF",
+                },
               }}
             >
-              <FormControlLabel
-                control={(
-                  <Checkbox
-                    checked={manualRecipient.saveToDirectory}
-                    disabled={isSubmitting}
-                    onChange={(event) => onManualChange("saveToDirectory", event.target.checked)}
-                    size="small"
-                  />
-                )}
-                label={(
-                  <Typography sx={{ color: "#0B1141", fontSize: "0.875rem", fontWeight: 600 }}>
-                    Guardar contacto en mi directorio
-                  </Typography>
-                )}
-                sx={{ m: 0, width: "100%" }}
+              <Checkbox
+                checked={manualRecipient.saveToDirectory}
+                disabled={isSubmitting}
+                onChange={(event) => onManualChange("saveToDirectory", event.target.checked)}
+                size="small"
+                sx={{
+                  p: 0.25,
+                  color: "#CBD2E9",
+                  "&.Mui-checked": { color: brand.color.primary },
+                }}
               />
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography sx={{ color: "#0B1141", fontSize: "13px", fontWeight: 600, lineHeight: 1.25 }}>
+                  Guardar contacto
+                </Typography>
+                <Typography sx={{ color: "#64748B", fontSize: "11px", fontWeight: 400, lineHeight: 1.3 }}>
+                  Guárdalo para agilizar tus próximos pagos
+                </Typography>
+              </Box>
             </Box>
 
             {manualRecipient.saveToDirectory && (
               <Box>
-                <Box sx={fieldBoxSx(Boolean(errors.name))}>
+                <Box sx={interactiveFieldSx(Boolean(errors.name), brand.color.primary)}>
                   <Typography
                     component="label"
                     htmlFor="mobile-payment-name"
-                    sx={{ color: "#4B5563", fontSize: "0.75rem", fontWeight: 500, lineHeight: 1.2 }}
+                    sx={{ color: "#555B66", fontSize: "12px", fontWeight: 500, lineHeight: 1.2 }}
                   >
                     Nombre del contacto
                   </Typography>
@@ -813,12 +1038,16 @@ export function RecipientDetailsStep({
                     onChange={(event) => onManualChange("name", event.target.value)}
                     placeholder="Ej. María González"
                     sx={{
-                      mt: 0.25,
+                      mt: "2px",
                       color: "#111827",
-                      fontSize: "1rem",
+                      fontSize: "16px",
                       fontWeight: 600,
-                      "& input": { p: 0 },
-                      "& input::placeholder": { color: "#9CA3AF", opacity: 1 },
+                      "& input": { p: 0, lineHeight: 1.3 },
+                      "& input::placeholder": {
+                        color: "#7C8696",
+                        fontWeight: 400,
+                        opacity: 1,
+                      },
                     }}
                     value={manualRecipient.name}
                   />
@@ -833,12 +1062,24 @@ export function RecipientDetailsStep({
           </Stack>
         )}
 
-        <Stack spacing={1.25}>
-          <Box sx={fieldBoxSx(false)}>
+        {/* Concepto (opcional) + Categoría del movimiento (íconos preservados) */}
+        <Stack spacing="10px" sx={{ mt: "10px !important" }}>
+          <Box
+            sx={interactiveFieldSx(
+              false,
+              brand.color.primary,
+              isSelectedCardMode ? "20.6px" : "16px",
+            )}
+          >
             <Typography
               component="label"
               htmlFor="mobile-payment-concept"
-              sx={{ color: "#4B5563", fontSize: "0.75rem", fontWeight: 500, lineHeight: 1.2 }}
+              sx={{
+                color: isSelectedCardMode ? "#64748B" : "#555B66",
+                fontSize: isSelectedCardMode ? "11px" : "12px",
+                fontWeight: 500,
+                lineHeight: 1.2,
+              }}
             >
               Concepto (opcional)
             </Typography>
@@ -849,14 +1090,18 @@ export function RecipientDetailsStep({
               inputProps={{ maxLength: maxPaymentConceptLength }}
               name="concept"
               onChange={(event) => onConceptChange(event.target.value)}
-              placeholder="Ej. Almuerzo, farmacia, mercado..."
+              placeholder="Ej. Pago de servicios"
               sx={{
-                mt: 0.25,
+                mt: "2px",
                 color: "#111827",
-                fontSize: "0.9375rem",
-                fontWeight: 500,
-                "& input": { p: 0 },
-                "& input::placeholder": { color: "#9CA3AF", opacity: 1 },
+                fontSize: isSelectedCardMode ? "14px" : "16px",
+                fontWeight: 600,
+                "& input": { p: 0, lineHeight: 1.3 },
+                "& input::placeholder": {
+                  color: "#7C8696",
+                  fontWeight: 400,
+                  opacity: 1,
+                },
               }}
               value={concept}
             />
@@ -864,7 +1109,7 @@ export function RecipientDetailsStep({
 
           <Box>
             <Typography
-              sx={{ color: "#4B5563", fontSize: "0.75rem", fontWeight: 600, mb: 0.75, px: 0.5 }}
+              sx={{ color: "#555B66", fontSize: "12px", fontWeight: 600, mb: 0.75, px: 0.5 }}
             >
               Categoría del movimiento (opcional)
             </Typography>
@@ -888,31 +1133,49 @@ export function RecipientDetailsStep({
           </Alert>
         )}
 
-        <Button
-          disabled={isSubmitting || accessStatus !== "active"}
-          fullWidth
-          sx={{
-            mt: "auto",
-            borderRadius: "40px",
-            minHeight: 56,
-            fontSize: "1.0625rem",
-            fontWeight: 700,
-            textTransform: "none",
-            boxShadow: "none",
-            "&.Mui-disabled": {
-              bgcolor: "#B0BAD4",
-              color: "#38465F",
-            },
-          }}
-          type="submit"
-          variant="contained"
-        >
-          {isSubmitting
-            ? "Preparando pago…"
-            : isSelectedCardMode
-              ? "Revisar y continuar"
-              : "Continuar"}
-        </Button>
+        <Box sx={{ mt: "auto", pt: 0.5 }}>
+          <Button
+            disabled={!canSubmit}
+            fullWidth
+            sx={{
+              height: 59,
+              minHeight: 59,
+              borderRadius: "40px",
+              fontSize: "18px",
+              fontWeight: 700,
+              letterSpacing: "-0.35px",
+              textTransform: "none",
+              bgcolor: brand.color.primary,
+              color: "common.white",
+              border: "0.75px solid rgba(255, 255, 255, 0.35)",
+              boxShadow: `0px 1px 2px 0px ${alpha(brand.color.primary, 0.24)}, 0px 0px 0px 1px ${brand.color.primary}`,
+              transition: "transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease",
+              "&:hover": {
+                bgcolor: brand.color.primary,
+                filter: "brightness(0.95)",
+                transform: "translateY(-1px)",
+                boxShadow: `0px 8px 20px ${alpha(brand.color.primary, 0.3)}`,
+              },
+              "&:active": {
+                transform: "translateY(0)",
+              },
+              "&.Mui-disabled": {
+                bgcolor: "#B0BAD4",
+                border: "0.75px solid #C8D0E4",
+                color: "#38465F",
+                boxShadow: "none",
+              },
+            }}
+            type="submit"
+            variant="contained"
+          >
+            {isSubmitting
+              ? "Preparando pago…"
+              : isSelectedCardMode
+                ? "Revisar y continuar"
+                : "Continuar"}
+          </Button>
+        </Box>
       </Stack>
     </Box>
   );

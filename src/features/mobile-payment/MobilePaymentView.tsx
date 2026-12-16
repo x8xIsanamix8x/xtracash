@@ -7,9 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ErrorOutlineRounded } from "@mui/icons-material";
+import { ChevronLeftRounded, ErrorOutlineRounded } from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -20,6 +19,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  IconButton,
   Snackbar,
   Stack,
   Typography,
@@ -32,7 +32,7 @@ import {
   appDestinationHref,
   type AppDestination,
 } from "@/components/AppBottomNavigation";
-import { BrandLogo } from "@/components/BrandLogo";
+import { MobilePaymentGuide } from "./components/MobilePaymentGuide";
 import { sessionExpiredUrl } from "@/lib/accessNotificationNavigation";
 import { useBrandTheme } from "@/theme/BrandThemeProvider";
 import { getWalletLines } from "@/features/home/services/newBusinessHome";
@@ -1170,11 +1170,22 @@ export function MobilePaymentView() {
     }
 
     if (step === "result" && transferResult) {
-      const planSummary = initiatedPayment
-        ? isTcp || initiatedPayment.financing.level === 0
-          ? "Línea TCP · Corte día 14"
-          : `${initiatedPayment.financing.installmentCount} ${initiatedPayment.financing.installmentCount === 1 ? "cuota" : "cuotas"}`
-        : null;
+      let planSummary: string | null = null;
+      if (initiatedPayment) {
+        if (isTcp || initiatedPayment.financing.level === 0) {
+          planSummary = "Línea TCP · Corte día 14";
+        } else {
+          const count = initiatedPayment.financing.installmentCount;
+          const firstDue = initiatedPayment.financing.installments[0]?.dueDate;
+          const dueMatch = firstDue ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(firstDue) : null;
+          const shortDue = dueMatch
+            ? new Intl.DateTimeFormat("es-VE", { day: "numeric", month: "short", timeZone: "UTC" })
+              .format(new Date(Date.UTC(Number(dueMatch[1]), Number(dueMatch[2]) - 1, Number(dueMatch[3]))))
+              .replace(".", "")
+            : null;
+          planSummary = `${count} ${count === 1 ? "cuota" : "cuotas"}${shortDue ? ` · 1ra: ${shortDue}` : ""}`;
+        }
+      }
       return (
         <TransferResultView
           companyName={brand.logo.appName}
@@ -1193,7 +1204,7 @@ export function MobilePaymentView() {
 
   const isPaymentFlowReady = (contextStatus === "ready" || contextStatus === "preview")
     && (step === "details" || step === "review" || step === "result");
-  const detailsHorizontalGutter = { xs: "1rem", sm: "1.5rem" };
+  const detailsHorizontalGutter = { xs: "20px", sm: "27px" };
 
   return (
     <Box
@@ -1203,13 +1214,13 @@ export function MobilePaymentView() {
         display: "flex",
         flexDirection: "column",
         bgcolor: isPaymentFlowReady
-          ? brand.color.surfaceTint
+          ? (brandId === "default" ? "#F0EFFF" : brand.color.surfaceTint)
           : "background.default",
         pt: isPaymentFlowReady
-            ? "max(2.1875rem, env(safe-area-inset-top))"
+            ? "max(1.25rem, env(safe-area-inset-top))"
             : "calc(1rem + env(safe-area-inset-top))",
         pb: isPaymentFlowReady
-            ? `calc(${APP_BOTTOM_NAVIGATION_HEIGHT}px + env(safe-area-inset-bottom))`
+            ? `calc(${APP_BOTTOM_NAVIGATION_HEIGHT + 16}px + env(safe-area-inset-bottom))`
             : `calc(${APP_BOTTOM_NAVIGATION_HEIGHT + 24}px + env(safe-area-inset-bottom))`,
       }}
     >
@@ -1219,61 +1230,84 @@ export function MobilePaymentView() {
         sx={{ width: "100%", flex: 1, display: "flex", flexDirection: "column" }}
       >
         {isPaymentFlowReady ? (
-          <Stack
-            component="header"
-            direction="row"
-            sx={{
-              width: "100%",
-              maxWidth: 480,
-              minHeight: "3rem",
-              alignItems: "center",
-              justifyContent: "space-between",
-              mx: "auto",
-              px: detailsHorizontalGutter,
-            }}
-          >
-            <AppBackButton
-              disabled={isInitiating || isConfirming}
-              label={backLabel}
-              onClick={navigateBack}
-            />
-            <Typography
-              component={step === "result" ? "p" : "h1"}
-              id={step === "result"
-                ? undefined
-                : step === "review"
-                  ? "mobile-payment-review-title"
-                  : "mobile-payment-details-title"}
-              ref={step === "result"
-                ? undefined
-                : step === "review"
-                  ? reviewTitleRef
-                  : detailsTitleRef}
-              tabIndex={step === "result" ? undefined : -1}
-              sx={{ color: "secondary.main", fontSize: "1rem", fontWeight: 600 }}
+          step === "result" ? null : (
+            <Stack
+              component="header"
+              direction="row"
+              sx={{
+                width: "100%",
+                maxWidth: 430,
+                minHeight: 38,
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+                mx: "auto",
+                px: detailsHorizontalGutter,
+              }}
             >
-              {step === "review"
-                ? "Verifica tu operación"
-                : step === "details" && recipientMode === "self"
-                  ? "Usar disponible · A mi cuenta"
-                  : step === "details" && recipientMode === "directory"
-                    ? "Usar disponible · Pago Móvil"
-                    : "Usar disponible"}
-            </Typography>
-            <Box sx={{ width: "2.75rem", display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
-              {brandId === "default" ? (
-                <Image
-                  alt="Impúlsate"
-                  height={32}
-                  src="/icons/impulsate-icon-master.png"
-                  style={{ borderRadius: "50%" }}
-                  width={32}
+              <Stack direction="row" spacing="12px" sx={{ alignItems: "center", minWidth: 0 }}>
+                <IconButton
+                  aria-label={backLabel}
+                  disabled={isInitiating || isConfirming}
+                  onClick={navigateBack}
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    flexShrink: 0,
+                    borderRadius: "20.6px",
+                    bgcolor: "common.white",
+                    color: "#0B1141",
+                    border: "1px solid #E2E5F2",
+                    transition: "border-color 150ms ease, background-color 150ms ease, transform 150ms ease",
+                    "&:hover": {
+                      bgcolor: "#F8F9FF",
+                      borderColor: "#B8C1DC",
+                      transform: "translateX(-1px)",
+                    },
+                    "&:active": {
+                      transform: "translateX(0)",
+                    },
+                  }}
+                  type="button"
+                >
+                  <ChevronLeftRounded sx={{ fontSize: 22 }} />
+                </IconButton>
+                <Typography
+                  component="h1"
+                  id={step === "review"
+                    ? "mobile-payment-review-title"
+                    : "mobile-payment-details-title"}
+                  ref={step === "review" ? reviewTitleRef : detailsTitleRef}
+                  tabIndex={-1}
+                  sx={{
+                    color: "#0B1141",
+                    fontSize: "18px",
+                    fontWeight: 700,
+                    letterSpacing: "-0.1px",
+                    lineHeight: 1.2,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {step === "review"
+                    ? "Verifica tu operación"
+                    : step === "details" && recipientMode === "self"
+                      ? "Usar disponible · A mi cuenta"
+                      : step === "details" && recipientMode === "directory"
+                        ? "Usar disponible · Pago Móvil"
+                        : "Usar disponible"}
+                </Typography>
+              </Stack>
+              {step === "details" && (
+                <MobilePaymentGuide
+                  autoOpen={accessStatus === "active"}
+                  disabled={isInitiating}
+                  isTcp={isTcp}
                 />
-              ) : (
-                <BrandLogo decorative={false} size={32} />
               )}
-            </Box>
-          </Stack>
+            </Stack>
+          )
         ) : (
           <Stack
             component="header"
@@ -1294,17 +1328,17 @@ export function MobilePaymentView() {
           aria-labelledby={step === "result"
             ? "mobile-payment-result-title"
             : step === "review"
-              ? "mobile-payment-review-title"
-              : "mobile-payment-details-title"}
+               ? "mobile-payment-review-title"
+               : "mobile-payment-details-title"}
           sx={{
             width: "100%",
-            maxWidth: isPaymentFlowReady ? 480 : 720,
+            maxWidth: isPaymentFlowReady ? 430 : 720,
             minHeight: isPaymentFlowReady ? "auto" : 0,
             flex: 1,
             display: "flex",
             flexDirection: "column",
             mx: "auto",
-            mt: step === "result" ? "1.5rem" : isPaymentFlowReady ? "2.1875rem" : { xs: 1, sm: 2 },
+            mt: step === "result" ? "0.75rem" : isPaymentFlowReady ? "20px" : { xs: 1, sm: 2 },
             p: step === "result" || isPaymentFlowReady ? 0 : { xs: 1, sm: 2.5 },
             px: isPaymentFlowReady ? detailsHorizontalGutter : undefined,
           }}

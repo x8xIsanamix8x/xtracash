@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
+  formatAmountInput,
   formatBank,
   formatBsAmount,
   formatDocument,
@@ -147,4 +148,36 @@ test("TCP: el beneficiario recibe el monto completo; los comprobantes anteriores
   assert.equal(tcpReceivedLabel({ amountBs: "93548.19", financing: { level: 3 } }), null);
   assert.equal(sentMinorUnits({ amountMinorUnits: 9354819, feeMinorUnits: 280645, totalMinorUnits: 9354819 }), 9074174);
   assert.equal(sentMinorUnits({ amountMinorUnits: 500000, feeMinorUnits: 15000, totalMinorUnits: 515000 }), 500000);
+});
+
+test("formatea miles en vivo sin convertir el punto de miles en coma al borrar desde 150.000", () => {
+  // Escribiendo 150000 dígito a dígito
+  let value = formatAmountInput("1", "");
+  assert.equal(value, "1");
+  value = formatAmountInput("15", value);
+  assert.equal(value, "15");
+  value = formatAmountInput("150", value);
+  assert.equal(value, "150");
+  value = formatAmountInput("1500", value);
+  assert.equal(value, "1.500");
+  value = formatAmountInput("1.5000", value);
+  assert.equal(value, "15.000");
+  value = formatAmountInput("15.0000", value);
+  assert.equal(value, "150.000");
+
+  // Borrando un cero desde 150.000 -> NO debe convertirse en 150,00
+  value = formatAmountInput("150.00", "150.000");
+  assert.equal(value, "15.000");
+
+  // Volviendo a escribir el 0 -> debe regresar a 150.000
+  value = formatAmountInput("15.0000", value);
+  assert.equal(value, "150.000");
+
+  // Borrando directamente el punto separador de miles tampoco traba el borrado
+  assert.equal(formatAmountInput("150000", "150.000"), "15.000");
+
+  // Si el usuario pulsa explícitamente "." o "," para decimales, sí abre decimales
+  assert.equal(formatAmountInput("150.000.", "150.000"), "150.000,");
+  assert.equal(formatAmountInput("150.000,50", "150.000,"), "150.000,50");
+  assert.equal(formatAmountInput("150.", "150"), "150,");
 });
