@@ -295,7 +295,7 @@ export function RecipientDetailsStep({
   };
 
   const estimatedPlanText = (() => {
-    if (isTcp || liveQuote?.level === 0) {
+    if (isTcp) {
       return "Línea TCP · Corte mensual el día 14";
     }
     if (quoteError) {
@@ -304,7 +304,7 @@ export function RecipientDetailsStep({
     if (isQuoting) {
       return "Calculando plan estimado…";
     }
-    if (liveQuote && liveQuote.installmentCount > 0) {
+    if (liveQuote && liveQuote.level > 0 && liveQuote.installmentCount > 0) {
       const cadence = liveQuote.paymentEveryDays === 14 || liveQuote.paymentEveryDays === 15
         ? "quincenales"
         : liveQuote.paymentEveryDays === 30 || liveQuote.paymentEveryDays === 31
