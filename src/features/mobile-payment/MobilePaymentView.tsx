@@ -81,6 +81,8 @@ import {
   getMobilePaymentContext,
   initiateMobilePayment,
   MobilePaymentServiceError,
+  quoteMobilePayment,
+  type MobilePaymentQuote,
 } from "./services/mobilePayment";
 import type {
   Bank,
@@ -239,6 +241,9 @@ export function MobilePaymentView() {
   const [pasteOrQrMode, setPasteOrQrMode] = useState<"paste" | "qr" | null>(null);
   const [selfProfile, setSelfProfile] = useState<ProfilePersonalInfo | null>(null);
   const [isLoadingSelfProfile, setIsLoadingSelfProfile] = useState(false);
+  const [liveQuote, setLiveQuote] = useState<MobilePaymentQuote | null>(null);
+  const [isQuoting, setIsQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [suppressDirectoryFocusRestore, setSuppressDirectoryFocusRestore] =
     useState(false);
   const [directoryEntries, setDirectoryEntries] =
@@ -422,6 +427,63 @@ export function MobilePaymentView() {
       deleteRequestRef.current?.abort();
     };
   }, [loadPaymentContext]);
+
+  const parsedAmountMinorUnits = useMemo(() => parseAmountToMinorUnits(amount), [amount]);
+
+  useEffect(() => {
+    if (
+      contextStatus !== "ready"
+      || step !== "details"
+      || isTcp
+      || (recipientMode !== "directory" && recipientMode !== "self")
+      || parsedAmountMinorUnits === null
+      || parsedAmountMinorUnits <= 0
+    ) {
+      setLiveQuote(null);
+      setIsQuoting(false);
+      setQuoteError(null);
+      return;
+    }
+
+    if (parsedAmountMinorUnits > availableMinorUnits) {
+      setLiveQuote(null);
+      setIsQuoting(false);
+      setQuoteError("El monto supera tu disponible.");
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsQuoting(true);
+    setQuoteError(null);
+
+    const timer = window.setTimeout(() => {
+      void quoteMobilePayment(parsedAmountMinorUnits, paymentLineId, controller.signal)
+        .then((quote) => {
+          if (controller.signal.aborted) return;
+          setLiveQuote(quote);
+          setQuoteError(null);
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          setLiveQuote(null);
+          if (error instanceof MobilePaymentServiceError && error.type === "conflict" && error.detail) {
+            setQuoteError(error.detail);
+          } else {
+            setQuoteError(null);
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsQuoting(false);
+          }
+        });
+    }, 320);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [availableMinorUnits, contextStatus, isTcp, parsedAmountMinorUnits, paymentLineId, recipientMode, step]);
 
   useEffect(() => {
     if (contextStatus !== "ready" && contextStatus !== "preview") return;
@@ -1111,9 +1173,12 @@ export function MobilePaymentView() {
           focusField={focusField}
           focusRequest={focusRequest}
           isLoadingSelfProfile={isLoadingSelfProfile}
+          isQuoting={isQuoting}
           isSubmitting={isInitiating}
           isPreview={contextStatus === "preview"}
+          liveQuote={liveQuote}
           manualRecipient={manualRecipient}
+          quoteError={quoteError}
           onAmountChange={updateAmount}
           onChangeRecipient={changeRecipient}
           onConceptChange={(value) => {
@@ -1276,9 +1341,9 @@ export function MobilePaymentView() {
                   tabIndex={-1}
                   sx={{
                     color: "#0B1141",
-                    fontSize: "18px",
+                    fontSize: "clamp(15px, 4.1vw, 17.5px)",
                     fontWeight: 700,
-                    letterSpacing: "-0.1px",
+                    letterSpacing: "-0.15px",
                     lineHeight: 1.2,
                     overflow: "hidden",
                     textOverflow: "ellipsis",

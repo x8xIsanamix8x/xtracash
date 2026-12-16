@@ -26,10 +26,12 @@ import { getMobilePaymentRestrictionMessage } from "../accessStatus";
 import {
   formatAmountInput,
   formatAmountOnBlur,
+  formatBsAmount,
   formatDocument,
   getBank,
   parseAmountToMinorUnits,
 } from "../format";
+import type { MobilePaymentQuote } from "../services/mobilePayment";
 import { maxPaymentConceptLength } from "../paymentPurpose";
 import type {
   Bank,
@@ -58,7 +60,10 @@ type RecipientDetailsStepProps = Readonly<{
   isSubmitting: boolean;
   isPreview: boolean;
   isLoadingSelfProfile: boolean;
+  isQuoting?: boolean;
+  liveQuote?: MobilePaymentQuote | null;
   manualRecipient: ManualRecipientData;
+  quoteError?: string | null;
   recipientMode: RecipientMode;
   selectedContact: DirectoryContact | null;
   selectedIcon: PaymentIconId | null;
@@ -195,7 +200,10 @@ export function RecipientDetailsStep({
   isSubmitting,
   isPreview,
   isLoadingSelfProfile,
+  isQuoting = false,
+  liveQuote = null,
   manualRecipient,
+  quoteError = null,
   recipientMode,
   selectedContact,
   selectedIcon,
@@ -285,6 +293,39 @@ export function RecipientDetailsStep({
     const formattedValue = formatAmountOnBlur(amount);
     onAmountChange(formattedValue, parseAmountToMinorUnits(formattedValue));
   };
+
+  const estimatedPlanText = (() => {
+    if (isTcp || liveQuote?.level === 0) {
+      return "Línea TCP · Corte mensual el día 14";
+    }
+    if (quoteError) {
+      return quoteError;
+    }
+    if (isQuoting) {
+      return "Calculando plan estimado…";
+    }
+    if (liveQuote && liveQuote.installmentCount > 0) {
+      const cadence = liveQuote.paymentEveryDays === 14 || liveQuote.paymentEveryDays === 15
+        ? "quincenales"
+        : liveQuote.paymentEveryDays === 30 || liveQuote.paymentEveryDays === 31
+          ? "mensuales"
+          : liveQuote.paymentEveryDays === 7
+            ? "semanales"
+            : `cada ${liveQuote.paymentEveryDays} días`;
+      const countText = liveQuote.installmentCount === 1
+        ? "1 cuota"
+        : `${liveQuote.installmentCount} cuotas ${cadence}`;
+      const amountPart = liveQuote.installmentAmountBs
+        ? ` de ${formatBsAmount(liveQuote.installmentAmountBs)}`
+        : "";
+      return `Plan estimado: ${countText}${amountPart}`;
+    }
+    return hasAmount
+      ? "Plan estimado: verás tus cuotas exactas al revisar"
+      : "Ingresa un monto para estimar tu plan de cuotas";
+  })();
+
+  const estimatedPlanColor = quoteError ? "error.main" : "#067647";
 
   const quickActions = [
     {
@@ -665,10 +706,8 @@ export function RecipientDetailsStep({
                   Bs. {amount ? formatAmountOnBlur(amount) : "0,00"}
                 </Typography>
               </Stack>
-              <Typography sx={{ mt: "6px", color: "#067647", fontSize: "11px", fontWeight: 600 }}>
-                {isTcp
-                  ? "Línea TCP · Corte mensual el día 14"
-                  : "Plan estimado: verás tus cuotas exactas al revisar"}
+              <Typography sx={{ mt: "6px", color: estimatedPlanColor, fontSize: "11px", fontWeight: 600 }}>
+                {estimatedPlanText}
               </Typography>
             </Box>
           </Stack>
@@ -778,10 +817,8 @@ export function RecipientDetailsStep({
                   Bs. {amount ? formatAmountOnBlur(amount) : "0,00"}
                 </Typography>
               </Stack>
-              <Typography sx={{ mt: "6px", color: "#067647", fontSize: "11px", fontWeight: 600 }}>
-                {isTcp
-                  ? "Línea TCP · Corte mensual el día 14"
-                  : "Plan estimado: verás tus cuotas exactas al revisar"}
+              <Typography sx={{ mt: "6px", color: estimatedPlanColor, fontSize: "11px", fontWeight: 600 }}>
+                {estimatedPlanText}
               </Typography>
             </Box>
           </Stack>
