@@ -86,15 +86,82 @@ function getDecimalSeparatorIndex(value: string) {
   return digitsAfterLastDot <= 2 ? lastDotIndex : -1;
 }
 
-export function formatAmountInput(rawValue: string) {
-  const sanitizedValue = rawValue.replace(/[^\d.,]/g, "");
+function countOccurrences(value: string, char: string) {
+  let count = 0;
+  for (const current of value) {
+    if (current === char) count += 1;
+  }
+  return count;
+}
+
+function findInsertedDotIndex(rawValue: string, previousValue: string): number {
+  let prefix = 0;
+  while (
+    prefix < previousValue.length
+    && prefix < rawValue.length
+    && previousValue[prefix] === rawValue[prefix]
+  ) {
+    prefix += 1;
+  }
+  if (rawValue[prefix] === ".") {
+    return prefix;
+  }
+  return rawValue.lastIndexOf(".");
+}
+
+export function formatAmountInput(rawValue: string, previousValue?: string) {
+  let workingValue = rawValue;
+
+  if (previousValue !== undefined && !workingValue.includes(",")) {
+    const prevDots = countOccurrences(previousValue, ".");
+    const nextDots = countOccurrences(workingValue, ".");
+    const isPaste = workingValue.length - previousValue.length > 1;
+
+    if (nextDots > prevDots && !isPaste) {
+      // El usuario acaba de pulsar "." en el teclado numérico como separador decimal.
+      const insertedDotIndex = findInsertedDotIndex(workingValue, previousValue);
+      if (insertedDotIndex !== -1) {
+        workingValue = `${workingValue.slice(0, insertedDotIndex)},${workingValue.slice(insertedDotIndex + 1)}`;
+      }
+    } else if (!isPaste) {
+      // Cualquier "." restante proviene del agrupador de miles previo, nunca es decimal.
+      const prevHasComma = previousValue.includes(",");
+      const prevDigits = previousValue.replace(/\D/g, "");
+      const nextDigits = workingValue.replace(/\D/g, "");
+
+      if (
+        !prevHasComma
+        && workingValue.length < previousValue.length
+        && nextDots < prevDots
+        && prevDigits === nextDigits
+        && nextDigits.length > 0
+      ) {
+        // Si el usuario borró únicamente un "." separador de miles con Backspace,
+        // eliminamos el dígito anterior a ese punto para que el borrado no se trabe.
+        let diffIndex = 0;
+        while (
+          diffIndex < workingValue.length
+          && previousValue[diffIndex] === workingValue[diffIndex]
+        ) {
+          diffIndex += 1;
+        }
+        const digitDeleteIndex = Math.max(0, diffIndex - 1);
+        workingValue = workingValue.slice(0, digitDeleteIndex) + workingValue.slice(digitDeleteIndex + 1);
+      } else {
+        workingValue = nextDigits;
+      }
+    }
+  }
+
+  const sanitizedValue = workingValue.replace(/[^\d.,]/g, "");
 
   if (!sanitizedValue) {
     return "";
   }
 
-  const decimalSeparatorIndex =
-    getDecimalSeparatorIndex(sanitizedValue);
+  const decimalSeparatorIndex = previousValue !== undefined && !sanitizedValue.includes(",")
+    ? (workingValue === rawValue ? getDecimalSeparatorIndex(sanitizedValue) : -1)
+    : getDecimalSeparatorIndex(sanitizedValue);
   const hasDecimalSeparator = decimalSeparatorIndex !== -1;
   const wholeValue = (
     hasDecimalSeparator
@@ -107,6 +174,11 @@ export function formatAmountInput(rawValue: string) {
       .replace(/\D/g, "")
       .slice(0, 2)
     : "";
+
+  if (!wholeValue && !hasDecimalSeparator) {
+    return "";
+  }
+
   const normalizedWholeValue =
     wholeValue.replace(/^0+(?=\d)/, "") || "0";
   const groupedWholeValue = groupWholeUnits(normalizedWholeValue);
