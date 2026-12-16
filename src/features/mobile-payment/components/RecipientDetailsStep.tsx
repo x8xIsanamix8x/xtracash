@@ -6,16 +6,12 @@ import {
   AssignmentOutlined,
   KeyboardArrowDownRounded,
   PersonOutlineRounded,
-  QrCodeScannerRounded,
-  VisibilityOffRounded,
-  VisibilityRounded,
 } from "@mui/icons-material";
 import {
   Alert,
   Box,
   Button,
   Checkbox,
-  IconButton,
   InputBase,
   MenuItem,
   Select,
@@ -77,7 +73,6 @@ type RecipientDetailsStepProps = Readonly<{
     value: string | boolean,
   ) => void;
   onOpenDirectory: () => void;
-  onOpenQr: () => void;
   onPasteData: () => void;
   onSelectSelf: () => void;
   onSelectIcon: (icon: PaymentIconId | null) => void;
@@ -212,13 +207,11 @@ export function RecipientDetailsStep({
   onContinue,
   onManualChange,
   onOpenDirectory,
-  onOpenQr,
   onPasteData,
   onSelectSelf,
   onSelectIcon,
 }: RecipientDetailsStepProps) {
   const { brand } = useBrandTheme();
-  const [hideBalance, setHideBalance] = useState(false);
   const [isEditingSelfBank, setIsEditingSelfBank] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
   const bankRef = useRef<HTMLDivElement>(null);
@@ -312,14 +305,6 @@ export function RecipientDetailsStep({
       disabled: isSubmitting,
       icon: <AccountBoxOutlined sx={{ fontSize: 23 }} />,
       onClick: onOpenDirectory,
-    },
-    {
-      id: "qr",
-      label: "Escanear QR",
-      active: false,
-      disabled: isSubmitting,
-      icon: <QrCodeScannerRounded sx={{ fontSize: 23 }} />,
-      onClick: onOpenQr,
     },
     {
       id: "paste",
@@ -423,13 +408,9 @@ export function RecipientDetailsStep({
             sx={{
               ...interactiveFieldSx(Boolean(errors.amount), brand.color.primary, "20.6px"),
               borderColor: errors.amount ? "error.main" : "#DADEE9",
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 1.5,
             }}
           >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}>
               <Typography
                 component="label"
                 htmlFor="mobile-payment-amount"
@@ -437,84 +418,49 @@ export function RecipientDetailsStep({
               >
                 Monto a enviar (Bs.)
               </Typography>
-              <Stack direction="row" spacing={0.5} sx={{ alignItems: "baseline", mt: "2px" }}>
-                <Typography
-                  component="span"
-                  sx={{
-                    color: amount ? "#111827" : "#7C8696",
-                    fontSize: "16px",
-                    fontWeight: amount ? 600 : 400,
-                    flexShrink: 0,
-                    transition: "color 120ms ease",
-                  }}
-                >
-                  Bs.
+              {isPreview && (
+                <Typography sx={{ color: brand.color.primary, fontSize: "11px", fontWeight: 600 }}>
+                  Vista previa
                 </Typography>
-                <InputBase
-                  disabled={isSubmitting}
-                  fullWidth
-                  id="mobile-payment-amount"
-                  inputProps={{ inputMode: "decimal", "aria-label": "Monto a enviar en bolívares" }}
-                  inputRef={amountRef}
-                  name="amount"
-                  onBlur={completeAmountFormat}
-                  onChange={(event) => updateAmount(event.target.value, event.target)}
-                  onFocus={handleAmountFocus}
-                  placeholder="0,00"
-                  sx={{
-                    color: "#111827",
-                    fontSize: "16px",
-                    fontWeight: 600,
-                    "& input": { p: 0, lineHeight: 1.3 },
-                    "& input::placeholder": {
-                      color: "#7C8696",
-                      fontWeight: 400,
-                      opacity: 1,
-                    },
-                  }}
-                  value={amount}
-                />
-              </Stack>
-            </Box>
-
-            <Stack
-              direction="row"
-              spacing={0.25}
-              sx={{
-                alignItems: "center",
-                flexShrink: 0,
-                px: 1,
-                py: 0.4,
-                borderRadius: "999px",
-                bgcolor: alpha(brand.color.primary, 0.07),
-              }}
-            >
+              )}
+            </Stack>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: "baseline", mt: "2px" }}>
               <Typography
+                component="span"
                 sx={{
-                  color: brand.color.primary,
-                  fontSize: "11px",
-                  fontWeight: 600,
-                  whiteSpace: "nowrap",
+                  color: amount ? "#111827" : "#7C8696",
+                  fontSize: "16px",
+                  fontWeight: amount ? 600 : 400,
+                  flexShrink: 0,
+                  transition: "color 120ms ease",
                 }}
               >
-                {isPreview ? "Preview · " : "Disp. "}
-                {hideBalance ? "Bs. ••••" : availableLabel}
+                Bs.
               </Typography>
-              <IconButton
-                aria-label={hideBalance ? "Mostrar saldo disponible" : "Ocultar saldo disponible"}
-                onClick={() => setHideBalance((current) => !current)}
-                size="small"
+              <InputBase
+                disabled={isSubmitting}
+                fullWidth
+                id="mobile-payment-amount"
+                inputProps={{ inputMode: "decimal", "aria-label": "Monto a enviar en bolívares" }}
+                inputRef={amountRef}
+                name="amount"
+                onBlur={completeAmountFormat}
+                onChange={(event) => updateAmount(event.target.value, event.target)}
+                onFocus={handleAmountFocus}
+                placeholder="0,00"
                 sx={{
-                  p: 0.25,
-                  color: brand.color.primary,
-                  "&:hover": { bgcolor: alpha(brand.color.primary, 0.12) },
+                  color: "#111827",
+                  fontSize: "16px",
+                  fontWeight: 600,
+                  "& input": { p: 0, lineHeight: 1.3 },
+                  "& input::placeholder": {
+                    color: "#7C8696",
+                    fontWeight: 400,
+                    opacity: 1,
+                  },
                 }}
-                type="button"
-              >
-                {hideBalance
-                  ? <VisibilityOffRounded sx={{ fontSize: 14 }} />
-                  : <VisibilityRounded sx={{ fontSize: 14 }} />}
-              </IconButton>
+                value={amount}
+              />
             </Stack>
           </Box>
           {errors.amount && (
@@ -524,14 +470,14 @@ export function RecipientDetailsStep({
           )}
         </Box>
 
-        {/* 4 Accesos rápidos circulares (64×64) */}
+        {/* 3 Accesos rápidos circulares (64×64) */}
         <Box
           aria-label="Accesos rápidos de Pago Móvil"
           role="group"
           sx={{
             display: "flex",
             alignItems: "flex-start",
-            justifyContent: "space-between",
+            justifyContent: "space-around",
             width: "100%",
           }}
         >

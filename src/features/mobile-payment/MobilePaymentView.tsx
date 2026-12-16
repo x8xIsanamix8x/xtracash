@@ -568,10 +568,6 @@ export function MobilePaymentView() {
       });
   }, [applyParsedClipboard, banks]);
 
-  const openQr = useCallback(() => {
-    setPasteOrQrMode("qr");
-  }, []);
-
   const fillRecipientFromContact = (contactId: string) => {
     const contact = directoryEntries.find((entry) => entry.id === contactId);
     if (!contact) return false;
@@ -1127,7 +1123,6 @@ export function MobilePaymentView() {
           onContinue={continueToReview}
           onManualChange={updateManualRecipient}
           onOpenDirectory={openDirectory}
-          onOpenQr={openQr}
           onPasteData={handlePasteData}
           onSelectIcon={(iconId) => {
             setPurpose((current) => ({ ...current, iconId }));
