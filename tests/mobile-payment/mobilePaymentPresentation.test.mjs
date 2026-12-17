@@ -4,13 +4,16 @@ import test from "node:test";
 
 import {
   formatAmountInput,
+  formatAmountOnBlur,
   formatBank,
   formatBsAmount,
   formatDocument,
   formatPercentage,
   formatPhone,
   formatRateLabel,
+  normalizeVenezuelanPhone,
 } from "../../src/features/mobile-payment/format.ts";
+import { parsePastedPaymentData } from "../../src/features/mobile-payment/parsePastedPaymentData.ts";
 import {
   getMobilePaymentNavigationDecision,
   hasMobilePaymentProgress,
@@ -180,4 +183,39 @@ test("formatea miles en vivo sin convertir el punto de miles en coma al borrar d
   assert.equal(formatAmountInput("150.000.", "150.000"), "150.000,");
   assert.equal(formatAmountInput("150.000,50", "150.000,"), "150.000,50");
   assert.equal(formatAmountInput("150.", "150"), "150,");
+});
+
+test("normaliza teléfonos venezolanos de 10 dígitos, +58, +580 y 0058 al formato 04xx", () => {
+  assert.equal(normalizeVenezuelanPhone("4242279042"), "04242279042");
+  assert.equal(normalizeVenezuelanPhone("424-227-9042"), "04242279042");
+  assert.equal(normalizeVenezuelanPhone("04242279042"), "04242279042");
+  assert.equal(normalizeVenezuelanPhone("+58 424-2279042"), "04242279042");
+  assert.equal(normalizeVenezuelanPhone("+58 0424-2279042"), "04242279042");
+  assert.equal(normalizeVenezuelanPhone("00584242279042"), "04242279042");
+  assert.equal(normalizeVenezuelanPhone("005804242279042"), "04242279042");
+  assert.equal(formatPhone("4242279042"), "0424-2279042");
+});
+
+test("formatAmountInput y formatAmountOnBlur manejan pegado de decimales cortos, formato US y coma final", () => {
+  assert.equal(formatAmountInput("50.25", "1.000,00"), "50,25");
+  assert.equal(formatAmountInput("1,250.50", ""), "1.250,50");
+  assert.equal(formatAmountOnBlur("100,"), "100,00");
+});
+
+test("parsePastedPaymentData extrae teléfonos de 10 dígitos, paréntesis y montos con Bs al final sin confundir cuentas de 20 dígitos", () => {
+  const banks = [{ code: "0105", name: "Mercantil Banco" }];
+  const parsed = parsePastedPaymentData(
+    "Mercantil V-26.473.515 4242279042 1.500,00 Bs",
+    banks,
+  );
+  assert.equal(parsed.phone, "04242279042");
+  assert.equal(parsed.bankCode, "0105");
+  assert.equal(parsed.documentNumber, "26473515");
+  assert.equal(parsed.amount, "1.500,00");
+
+  const withParens = parsePastedPaymentData("(0414) 123-4567", banks);
+  assert.equal(withParens.phone, "04141234567");
+
+  const accountNumberOnly = parsePastedPaymentData("01050414123456789012", banks);
+  assert.equal(accountNumberOnly.phone, undefined);
 });

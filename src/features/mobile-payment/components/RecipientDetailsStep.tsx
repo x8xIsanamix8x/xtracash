@@ -795,6 +795,21 @@ export function RecipientDetailsStep({
                     : "Selecciona un banco"}
                 />
               </Box>
+
+              {(errors.phone || errors.documentNumber) ? (
+                <Typography
+                  role="alert"
+                  sx={{
+                    mt: "10px",
+                    color: "#D92D20",
+                    fontSize: "12px",
+                    fontWeight: 500,
+                    lineHeight: 1.4,
+                  }}
+                >
+                  {errors.phone ?? errors.documentNumber}
+                </Typography>
+              ) : null}
             </Box>
 
             {(!manualRecipient.bankCode || isEditingSelfBank) && bankSelectField}

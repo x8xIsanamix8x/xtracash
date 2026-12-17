@@ -81,9 +81,12 @@ export async function POST(request: NextRequest) {
     const firstInstallment = Array.isArray(fin.cuotas) && isRecord(fin.cuotas[0])
       ? fin.cuotas[0]
       : null;
-    const firstAmountBs = firstInstallment && isRecord(firstInstallment.monto) && typeof firstInstallment.monto.bs === "string"
-      ? firstInstallment.monto.bs
+    const rawFirstAmountBs = firstInstallment && isRecord(firstInstallment.monto) && typeof firstInstallment.monto.bs === "string"
+      ? firstInstallment.monto.bs.trim()
       : null;
+    const firstAmountBs = rawFirstAmountBs && /^\d+(?:\.\d+)?$/.test(rawFirstAmountBs)
+      ? Number(rawFirstAmountBs).toFixed(2)
+      : rawFirstAmountBs;
     const firstDueDate = firstInstallment && typeof firstInstallment.vencimiento === "string"
       ? firstInstallment.vencimiento
       : null;

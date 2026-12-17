@@ -24,6 +24,7 @@ import {
   formatMinorUnits,
   formatTransactionDate,
   maskPhone,
+  normalizeVenezuelanPhone,
   sentMinorUnits,
 } from "../format";
 import type { TransferResult } from "../types";
@@ -46,9 +47,9 @@ type ResultRowProps = Readonly<{
 
 function formatReceiptPhone(phone: string): string {
   if (phone.includes("*")) return phone;
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length === 11) {
-    return `${digits.slice(0, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`;
+  const normalized = normalizeVenezuelanPhone(phone);
+  if (normalized.length === 11) {
+    return `${normalized.slice(0, 4)}-${normalized.slice(4, 7)}-${normalized.slice(7)}`;
   }
   return maskPhone(phone);
 }
