@@ -58,8 +58,8 @@ export function parsePastedPaymentData(
     amount?: string;
   } = {};
 
-  // 1. Teléfono móvil venezolano (0412/0414/0416/0422/0424/0426 + 7 dígitos, con o sin guiones/espacios o +58)
-  const phoneMatch = text.match(/(?:\+?58[\s.-]?|0)(4(?:12|14|16|22|24|26))[\s.-]?(\d{3})[\s.-]?(\d{4})\b/);
+  // 1. Teléfono móvil venezolano (0412/0414/0416/0422/0424/0426 + 7 dígitos, con o sin 0/+58/paréntesis/guiones)
+  const phoneMatch = text.match(/(?<!\d)(?:\+?58[\s.-]?0?|\(?0)?(4(?:12|14|16|22|24|26))\)?[\s.-]?(\d{3})[\s.-]?(\d{4})(?!\d)/);
   if (phoneMatch) {
     result.phone = `0${phoneMatch[1]}${phoneMatch[2]}${phoneMatch[3]}`;
   }
@@ -110,8 +110,9 @@ export function parsePastedPaymentData(
     }
   }
 
-  // 4. Monto opcional si viene explícito con "Bs"
-  const amountMatch = text.match(/(?:bs\.?|ves)\s*(\d[\d.,]*)/i);
+  // 4. Monto opcional si viene explícito con "Bs" (prefijo o sufijo)
+  const amountMatch = text.match(/\b(?:bs\.?|ves)\s*(\d[\d.,]*)/i)
+    ?? text.match(/(\d[\d.,]*)\s*(?:bs\.?|ves)\b/i);
   if (amountMatch) {
     const formatted = formatParsedAmount(amountMatch[1]);
     if (formatted) result.amount = formatted;
