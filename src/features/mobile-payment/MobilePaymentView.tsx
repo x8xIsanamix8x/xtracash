@@ -52,10 +52,7 @@ import { PasteOrQrDialog } from "./components/PasteOrQrDialog";
 import { RecipientDetailsStep } from "./components/RecipientDetailsStep";
 import { ReviewStep } from "./components/ReviewStep";
 import { TransferResultView } from "./components/TransferResultView";
-import {
-  parsePastedPaymentData,
-  type ParsedPaymentClipboard,
-} from "./parsePastedPaymentData";
+import type { ParsedPaymentClipboard } from "./parsePastedPaymentData";
 import {
   formatAmountOnBlur,
   formatBsAmount,
@@ -635,24 +632,8 @@ export function MobilePaymentView() {
   }, [recipientMode]);
 
   const handlePasteData = useCallback(() => {
-    if (typeof navigator === "undefined" || !navigator.clipboard?.readText) {
-      setPasteOrQrMode("paste");
-      return;
-    }
-
-    void navigator.clipboard.readText()
-      .then((text) => {
-        const parsed = parsePastedPaymentData(text, banks);
-        if (parsed.bankCode || parsed.phone || parsed.documentNumber || parsed.amount) {
-          applyParsedClipboard(parsed);
-          return;
-        }
-        setPasteOrQrMode("paste");
-      })
-      .catch(() => {
-        setPasteOrQrMode("paste");
-      });
-  }, [applyParsedClipboard, banks]);
+    setPasteOrQrMode("paste");
+  }, []);
 
   const fillRecipientFromContact = (contactId: string) => {
     const contact = directoryEntries.find((entry) => entry.id === contactId);
