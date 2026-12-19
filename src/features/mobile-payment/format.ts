@@ -59,21 +59,27 @@ function groupWholeUnits(wholeUnits: string) {
 }
 
 function getDecimalSeparatorIndex(value: string) {
-  const commaIndex = value.indexOf(",");
+  const lastCommaIndex = value.lastIndexOf(",");
+  const lastDotIndex = value.lastIndexOf(".");
 
-  if (commaIndex !== -1) {
-    return commaIndex;
+  if (lastCommaIndex !== -1 && lastDotIndex !== -1) {
+    // Si hay tanto coma como punto (ej. "1,250.50" formato US o "1.250,50" formato VE),
+    // el último separador seguido de 1 o 2 dígitos es el separador decimal.
+    if (lastDotIndex > lastCommaIndex) {
+      const digitsAfterDot = value.slice(lastDotIndex + 1).replace(/\D/g, "").length;
+      if (digitsAfterDot <= 2) return lastDotIndex;
+    }
+    return lastCommaIndex;
   }
 
-  const dotIndexes = [...value.matchAll(/\./g)].map(
-    (match) => match.index,
-  );
+  if (lastCommaIndex !== -1) {
+    return lastCommaIndex;
+  }
 
-  if (dotIndexes.length === 0) {
+  if (lastDotIndex === -1) {
     return -1;
   }
 
-  const lastDotIndex = dotIndexes.at(-1) ?? -1;
   const digitsAfterLastDot = value
     .slice(lastDotIndex + 1)
     .replace(/\D/g, "").length;
@@ -86,15 +92,98 @@ function getDecimalSeparatorIndex(value: string) {
   return digitsAfterLastDot <= 2 ? lastDotIndex : -1;
 }
 
-export function formatAmountInput(rawValue: string) {
-  const sanitizedValue = rawValue.replace(/[^\d.,]/g, "");
+function isSingleCharEdit(prev: string, next: string): boolean {
+  const lenDiff = Math.abs(prev.length - next.length);
+  if (lenDiff > 1) return false;
+  let i = 0;
+  while (i < prev.length && i < next.length && prev[i] === next[i]) {
+    i += 1;
+  }
+  let prevEnd = prev.length - 1;
+  let nextEnd = next.length - 1;
+  while (prevEnd >= i && nextEnd >= i && prev[prevEnd] === next[nextEnd]) {
+    prevEnd -= 1;
+    nextEnd -= 1;
+  }
+  return prevEnd - i < 1 && nextEnd - i < 1;
+}
+
+function countOccurrences(value: string, char: string) {
+  let count = 0;
+  for (const current of value) {
+    if (current === char) count += 1;
+  }
+  return count;
+}
+
+function findInsertedDotIndex(rawValue: string, previousValue: string): number {
+  let prefix = 0;
+  while (
+    prefix < previousValue.length
+    && prefix < rawValue.length
+    && previousValue[prefix] === rawValue[prefix]
+  ) {
+    prefix += 1;
+  }
+  if (rawValue[prefix] === ".") {
+    return prefix;
+  }
+  return rawValue.lastIndexOf(".");
+}
+
+export function formatAmountInput(rawValue: string, previousValue?: string) {
+  let workingValue = rawValue;
+
+  if (previousValue !== undefined && !workingValue.includes(",")) {
+    const prevDots = countOccurrences(previousValue, ".");
+    const nextDots = countOccurrences(workingValue, ".");
+    const isPaste = !isSingleCharEdit(previousValue, workingValue);
+
+    if (nextDots > prevDots && !isPaste) {
+      // El usuario acaba de pulsar "." en el teclado numérico como separador decimal.
+      const insertedDotIndex = findInsertedDotIndex(workingValue, previousValue);
+      if (insertedDotIndex !== -1) {
+        workingValue = `${workingValue.slice(0, insertedDotIndex)},${workingValue.slice(insertedDotIndex + 1)}`;
+      }
+    } else if (!isPaste) {
+      // Cualquier "." restante proviene del agrupador de miles previo, nunca es decimal.
+      const prevHasComma = previousValue.includes(",");
+      const prevDigits = previousValue.replace(/\D/g, "");
+      const nextDigits = workingValue.replace(/\D/g, "");
+
+      if (
+        !prevHasComma
+        && workingValue.length < previousValue.length
+        && nextDots < prevDots
+        && prevDigits === nextDigits
+        && nextDigits.length > 0
+      ) {
+        // Si el usuario borró únicamente un "." separador de miles con Backspace,
+        // eliminamos el dígito anterior a ese punto para que el borrado no se trabe.
+        let diffIndex = 0;
+        while (
+          diffIndex < workingValue.length
+          && previousValue[diffIndex] === workingValue[diffIndex]
+        ) {
+          diffIndex += 1;
+        }
+        const digitDeleteIndex = Math.max(0, diffIndex - 1);
+        workingValue = workingValue.slice(0, digitDeleteIndex) + workingValue.slice(digitDeleteIndex + 1);
+      } else {
+        workingValue = nextDigits;
+      }
+    }
+  }
+
+  const sanitizedValue = workingValue.replace(/[^\d.,]/g, "");
 
   if (!sanitizedValue) {
     return "";
   }
 
-  const decimalSeparatorIndex =
-    getDecimalSeparatorIndex(sanitizedValue);
+  const decimalSeparatorIndex = previousValue !== undefined && !sanitizedValue.includes(",")
+    ? (workingValue === rawValue ? getDecimalSeparatorIndex(sanitizedValue) : -1)
+    : getDecimalSeparatorIndex(sanitizedValue);
   const hasDecimalSeparator = decimalSeparatorIndex !== -1;
   const wholeValue = (
     hasDecimalSeparator
@@ -107,6 +196,11 @@ export function formatAmountInput(rawValue: string) {
       .replace(/\D/g, "")
       .slice(0, 2)
     : "";
+
+  if (!wholeValue && !hasDecimalSeparator) {
+    return "";
+  }
+
   const normalizedWholeValue =
     wholeValue.replace(/^0+(?=\d)/, "") || "0";
   const groupedWholeValue = groupWholeUnits(normalizedWholeValue);
@@ -156,7 +250,9 @@ export function parseAmountToMinorUnits(value: string) {
 }
 
 export function formatAmountOnBlur(value: string) {
-  const minorUnits = parseAmountToMinorUnits(value);
+  const trimmed = value.trim();
+  const normalized = trimmed.endsWith(",") ? trimmed.slice(0, -1) : trimmed;
+  const minorUnits = parseAmountToMinorUnits(normalized);
 
   if (minorUnits === null) {
     return value;
@@ -165,11 +261,28 @@ export function formatAmountOnBlur(value: string) {
   return formatMinorUnits(minorUnits).replace(/^Bs\. /, "");
 }
 
+export function normalizeVenezuelanPhone(raw: string): string {
+  let digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("0058") && (digits.length === 14 || digits.length === 15)) {
+    digits = digits.slice(4);
+  } else if (digits.startsWith("58") && (digits.length === 12 || digits.length === 13)) {
+    digits = digits.slice(2);
+  }
+  if (digits.length === 10 && digits.startsWith("4")) {
+    return `0${digits}`;
+  }
+  return digits.slice(0, 11);
+}
+
 export function maskPhone(phone: string) {
   return `${phone.slice(0, 4)} ••• ${phone.slice(-4)}`;
 }
 
 export function formatPhone(phone: string) {
+  const normalized = normalizeVenezuelanPhone(phone);
+  if (normalized.length === 11) {
+    return `${normalized.slice(0, 4)}-${normalized.slice(4)}`;
+  }
   return `${phone.slice(0, 4)}-${phone.slice(4)}`;
 }
 

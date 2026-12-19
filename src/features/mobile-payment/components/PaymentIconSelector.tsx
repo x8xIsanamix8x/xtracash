@@ -78,11 +78,19 @@ export function PaymentIconSelector({
         minHeight: iconSize,
         p: 0,
         borderRadius: "50%",
-        bgcolor: "common.white",
+        bgcolor: selectedIcon === id ? brand.color.surfaceTint : "common.white",
         color: "primary.main",
-        border: selectedIcon === id ? `2px solid ${brand.color.accent}` : "2px solid transparent",
-        boxShadow: "0 0.25rem 0.75rem rgba(10, 12, 71, 0.14)",
-        "&:hover": { bgcolor: brand.color.surfaceTint },
+        border: selectedIcon === id ? `2px solid ${brand.color.primary}` : "1.5px solid #E2E5F2",
+        boxShadow: selectedIcon === id
+          ? "0 4px 12px rgba(39, 81, 230, 0.18)"
+          : "0 2px 6px rgba(10, 12, 71, 0.06)",
+        transition: "transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease, background-color 150ms ease",
+        "&:hover": {
+          bgcolor: brand.color.surfaceTint,
+          borderColor: brand.color.primary,
+          transform: "translateY(-2px)",
+          boxShadow: "0 6px 14px rgba(39, 81, 230, 0.16)",
+        },
       }}
       type="button"
       variant="text"
@@ -101,8 +109,9 @@ export function PaymentIconSelector({
           alignItems: "center",
           gap: "0.75rem",
           p: "0.75rem",
-          borderRadius: 2.5,
-          bgcolor: "#F4F5F8",
+          borderRadius: "16px",
+          bgcolor: "common.white",
+          border: "1px solid #E2E5F2",
         }}
       >
         <Box
@@ -136,8 +145,15 @@ export function PaymentIconSelector({
             borderRadius: "50%",
             bgcolor: "common.white",
             color: "primary.main",
-            boxShadow: "0 0.25rem 0.75rem rgba(10, 12, 71, 0.14)",
-            "&:hover": { bgcolor: brand.color.surfaceTint },
+            border: "1.5px solid #E2E5F2",
+            boxShadow: "0 2px 6px rgba(10, 12, 71, 0.06)",
+            transition: "transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease",
+            "&:hover": {
+              bgcolor: brand.color.surfaceTint,
+              borderColor: brand.color.primary,
+              transform: "translateY(-2px)",
+              boxShadow: "0 6px 14px rgba(39, 81, 230, 0.16)",
+            },
           }}
           type="button"
           variant="text"

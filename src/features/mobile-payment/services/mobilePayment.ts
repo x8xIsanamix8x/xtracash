@@ -168,6 +168,48 @@ export async function confirmMobilePayment(
   return result;
 }
 
+export type MobilePaymentQuote = Readonly<{
+  level: number;
+  installmentCount: number;
+  paymentEveryDays: number;
+  installmentAmountBs: string | null;
+  firstDueDate: string | null;
+}>;
+
+export async function quoteMobilePayment(
+  amountMinorUnits: number,
+  lineaId: string | null,
+  signal: AbortSignal,
+): Promise<MobilePaymentQuote> {
+  const response = await request(
+    "/api/mobile-payment/quote",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        amountMinorUnits,
+        ...(lineaId ? { lineaId } : {}),
+      }),
+    },
+    signal,
+  );
+  const body = (await readJson(response)) as Partial<MobilePaymentQuote>;
+  if (
+    typeof body.level !== "number"
+    || typeof body.installmentCount !== "number"
+    || typeof body.paymentEveryDays !== "number"
+  ) {
+    throw new MobilePaymentServiceError("invalid");
+  }
+  return {
+    level: body.level,
+    installmentCount: body.installmentCount,
+    paymentEveryDays: body.paymentEveryDays,
+    installmentAmountBs: typeof body.installmentAmountBs === "string" ? body.installmentAmountBs : null,
+    firstDueDate: typeof body.firstDueDate === "string" ? body.firstDueDate : null,
+  };
+}
+
 export async function deleteDirectoryContact(
   entryId: string,
   signal: AbortSignal,

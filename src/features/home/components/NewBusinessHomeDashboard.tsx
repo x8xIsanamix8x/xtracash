@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ChevronRightRounded,
   LockRounded,
   NotificationsNoneRounded,
   VisibilityOffRounded,
@@ -110,28 +111,60 @@ function HomeHeader({
                 Cupo combinado: {formatWalletBs(combinedAvailableBs)}
               </Typography>
             ) : (
-              <Button
-                type="button"
-                onClick={onToggleWalletExpanded}
-                aria-expanded={false}
-                aria-label={`Ver todas las ${walletCount} empresas vinculadas`}
+              <Box
                 sx={{
-                  alignSelf: "flex-start",
-                  minWidth: 0,
-                  minHeight: 24,
-                  p: 0,
-                  color: brand.color.primary,
-                  fontSize: "0.71875rem",
-                  fontWeight: 600,
-                  letterSpacing: "-0.015em",
-                  lineHeight: 1.3,
-                  textAlign: "left",
-                  textTransform: "none",
-                  "&:hover": { bgcolor: "transparent", textDecoration: "underline" },
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  columnGap: 0.75,
+                  fontSize: "0.8125rem",
                 }}
               >
-                Wallet · {walletCount} empresas vinculadas · Ver todas
-              </Button>
+                <Typography
+                  component="span"
+                  sx={{ color: brand.color.navy, fontSize: "inherit", fontWeight: 500, lineHeight: 1.3 }}
+                >
+                  {walletCount} empresas vinculadas
+                </Typography>
+                <Box component="span" aria-hidden="true" sx={{ color: brand.color.neutral }}>
+                  &middot;
+                </Box>
+                <Button
+                  type="button"
+                  onClick={onToggleWalletExpanded}
+                  aria-expanded={false}
+                  aria-label={`Ver todas las ${walletCount} empresas vinculadas`}
+                  endIcon={<ChevronRightRounded aria-hidden="true" />}
+                  sx={{
+                    minWidth: 0,
+                    minHeight: 32,
+                    flexShrink: 0,
+                    p: 0,
+                    borderRadius: 0,
+                    color: brand.color.primary,
+                    fontSize: "inherit",
+                    fontWeight: 700,
+                    lineHeight: 1.3,
+                    whiteSpace: "nowrap",
+                    textTransform: "none",
+                    textDecoration: "underline",
+                    textUnderlineOffset: "3px",
+                    textDecorationThickness: "1px",
+                    "& .MuiButton-endIcon": { ml: 0.25, mr: 0 },
+                    "&:hover": {
+                      bgcolor: "transparent",
+                      textDecoration: "underline",
+                      textDecorationThickness: "2px",
+                    },
+                    "&:focus-visible": {
+                      outline: `2px solid ${brand.color.primary}`,
+                      outlineOffset: 3,
+                    },
+                  }}
+                >
+                  Ver todas
+                </Button>
+              </Box>
             )}
           </Stack>
         )}
@@ -228,7 +261,7 @@ function BalanceCard({
   const actionStyles = {
     minHeight: 48,
     bgcolor: brand.color.ctaBg,
-    color: brand.color.white,
+    color: brand.color.onPrimary ?? brand.color.white,
     fontSize: "1rem",
     fontWeight: 800,
     "&:hover": { bgcolor: brand.color.ctaHoverBg },
@@ -358,12 +391,19 @@ function ConsumptionsSection({
   items,
   companyName,
   isLoading,
+  lineaId,
+  isTcp = false,
+  hideTcpUpcomingAmount = false,
 }: Readonly<{
   items: HomeDashboardViewModel["consumptions"];
   companyName?: string | null;
   isLoading?: boolean;
+  lineaId?: string | null;
+  isTcp?: boolean;
+  hideTcpUpcomingAmount?: boolean;
 }>) {
   const { brand } = useBrandTheme();
+  const headerFontSize = companyName ? "1.03125rem" : "1.25rem";
 
   return (
     <Box component="section" aria-labelledby="home-consumptions-title">
@@ -377,9 +417,11 @@ function ConsumptionsSection({
           id="home-consumptions-title"
           sx={{
             color: brand.color.navy,
-            fontSize: companyName ? "1.03125rem" : "1.25rem",
+            fontSize: headerFontSize,
             fontFamily: companyName ? brandThemes.default.fontFamily : brand.fontFamily,
             lineHeight: 1.3,
+            flex: 1,
+            minWidth: 0,
             minHeight: companyName ? "2.6em" : undefined,
             display: "flex",
             alignItems: "center",
@@ -392,11 +434,13 @@ function ConsumptionsSection({
         {items.length > 0 && !isLoading && (
           <Button
             component={Link}
-            href="/movements"
+            href={lineaId ? `/movements?lineaId=${encodeURIComponent(lineaId)}` : "/movements"}
             size="small"
             sx={{
               minWidth: 44,
-              fontSize: "0.8125rem",
+              flexShrink: 0,
+              whiteSpace: "nowrap",
+              fontSize: headerFontSize,
               fontWeight: 600,
               textTransform: "none",
               color: brand.color.primary,
@@ -450,9 +494,17 @@ function ConsumptionsSection({
         </Card>
       ) : (
         <Stack spacing={1.5}>
-          {items.map((item) => (
-            <ConsumptionCard href={`/installments/${item.id}`} item={item} key={item.id} />
-          ))}
+          {items.map((item) => {
+            const displayItem = isTcp
+              ? {
+                ...item,
+                progress: null,
+                installmentProgress: "Consumo en tarjeta · Corte el 14",
+                ...(hideTcpUpcomingAmount ? { nextPaymentAmount: null, nextPaymentDate: null } : {}),
+              }
+              : item;
+            return <ConsumptionCard href={`/installments/${item.id}`} item={displayItem} key={item.id} />;
+          })}
         </Stack>
       )}
     </Box>
@@ -609,8 +661,11 @@ export function NewBusinessHomeDashboard({
       {!isWalletExpanded && (
         <ConsumptionsSection
           companyName={activeLine?.empresa.nombre}
+          hideTcpUpcomingAmount={activeLine?.empresa.tipoServicio === "TCP" && activeLine.pagoMinimo.bs <= 0}
           isLoading={isSwitchingLine}
+          isTcp={activeLine?.empresa.tipoServicio === "TCP"}
           items={viewModel.consumptions}
+          lineaId={activeLineId}
         />
       )}
       {!isWalletExpanded && viewModel.debt && !isMultiCompany && (

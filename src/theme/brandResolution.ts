@@ -69,6 +69,10 @@ function matchesBovemCapital(candidate: string): boolean {
   );
 }
 
+function matchesVivca(candidate: string): boolean {
+  return /(?:^|[^\p{L}\p{N}])vivca(?:$|[^\p{L}\p{N}])/u.test(candidate);
+}
+
 function readCandidateStrings(raw: Record<string, unknown>): string[] {
   const company = isRecord(raw.company) ? raw.company : null;
   const empresa = isRecord(raw.empresa) ? raw.empresa : null;
@@ -126,10 +130,18 @@ export function resolveBrandIdFromRawSummary(raw: unknown): BrandId {
   if (brandCandidates.some(matchesLaMundial)) {
     return "la-mundial";
   }
+  if (brandCandidates.some(matchesVivca)) {
+    return "vivca";
+  }
 
-  const serviceCandidates = readServiceTypeCandidates(raw);
-  if (serviceCandidates.some((candidate) => candidate === "tcp")) {
-    return "la-mundial";
+  // Solo si el payload no trae identidad de empresa (respuestas legacy de /resumen),
+  // inferimos La Mundial por tipoServicio TCP. Una empresa TCP nueva con nombre propio
+  // sin tema personalizado usa el tema base ("default") y nunca hereda el logo de La Mundial.
+  if (brandCandidates.length === 0) {
+    const serviceCandidates = readServiceTypeCandidates(raw);
+    if (serviceCandidates.some((candidate) => candidate === "tcp")) {
+      return "la-mundial";
+    }
   }
 
   return "default";
@@ -140,6 +152,7 @@ export function parseStoredBrandId(value: unknown): BrandId {
     value === "la-mundial"
     || value === "caja-de-ahorro"
     || value === "bovem-capital"
+    || value === "vivca"
   ) {
     return value;
   }
@@ -151,6 +164,7 @@ function parsePreviewToken(token: string): BrandId | null {
   if (matchesCajaDeAhorro(token)) return "caja-de-ahorro";
   if (matchesBovemCapital(token)) return "bovem-capital";
   if (matchesLaMundial(token)) return "la-mundial";
+  if (matchesVivca(token)) return "vivca";
   if (token === "default" || token === "impulsate") return "default";
   return null;
 }

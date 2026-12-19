@@ -65,9 +65,14 @@ export function parseNewBusinessHomeData(value: unknown): NewBusinessHomeData | 
   });
   if (consumptions.some((item) => item === null)) return null;
   const brand = resolveBrandIdFromRawSummary(value);
+  const rawServiceType = value.tipoServicio ?? value.serviceType;
+  const serviceType = typeof rawServiceType === "string" && rawServiceType.trim()
+    ? rawServiceType.trim().toUpperCase()
+    : undefined;
   return {
     fullName: value.fullName.trim(),
     ...(brand !== "default" ? { brand } : {}),
+    ...(serviceType ? { serviceType } : {}),
     balance: { available, totalCredit, status: balanceStatus },
     consumptions: consumptions as NonNullable<typeof consumptions[number]>[],
     debt: { total: totalDebt },

@@ -28,6 +28,7 @@ import {
 import { alpha } from "@mui/material/styles";
 
 import { WalletAmount, WalletInstructions } from "@/features/marketplace/components/WalletInitialPayment";
+import { readActiveLineIsTcp } from "@/features/home/activeLineStorage";
 import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { InstallmentsHeader } from "./components/InstallmentsHeader";
@@ -230,7 +231,7 @@ export function PaymentInstructionsView({
     }
 
     const { quote, destination } = paymentData.data;
-    const allowPartialAmount = supportsPartialAmountOption(brandId, quote);
+    const allowPartialAmount = supportsPartialAmountOption(brandId, quote, readActiveLineIsTcp());
     const choices = createPaymentChoices(quote, { allowPartialAmount });
     if (!choices) {
       return (

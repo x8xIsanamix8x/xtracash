@@ -189,6 +189,27 @@ export const walletDemoLines: readonly WalletCompanyLine[] = [
     fechaLimite: "2026-12-21",
     brandId: "bovem-capital",
   },
+  {
+    lineaId: "demo-line-vivca",
+    numeroTarjeta: "82517304",
+    empresa: {
+      id: "demo-company-vivca",
+      codigo: "VIVCA",
+      nombre: "VIVCA",
+      tipoServicio: "TCP",
+      logoUrl: null,
+    },
+    descripcionPlan: "Pago Móvil · Corte mensual",
+    limite: { bs: 42500, usd: 425 },
+    disponible: { bs: 42500, usd: 425 },
+    usado: { bs: 0, usd: 0 },
+    estado: "ACTIVA",
+    estadoPago: "AL_DIA",
+    pagoMinimo: { bs: 0, usd: 0 },
+    pagoTotal: { bs: 0, usd: 0 },
+    fechaLimite: null,
+    brandId: "vivca",
+  },
 ];
 
 export const walletDemoSummariesByLine: Readonly<Record<string, NewBusinessHomeData>> = {
@@ -221,6 +242,21 @@ export const walletDemoSummariesByLine: Readonly<Record<string, NewBusinessHomeD
   "demo-line-la-mundial": {
     fullName: "Leonardo Melo",
     brand: "la-mundial",
+    onboardingMaster: null,
+    balance: {
+      available: { bs: "42500.00", usd: "425.00" },
+      totalCredit: { bs: "42500.00", usd: "425.00" },
+      status: "ACTIVE",
+    },
+    debt: {
+      total: { bs: "0.00", usd: "0.00" },
+    },
+    consumptions: [],
+  },
+  "demo-line-vivca": {
+    fullName: "Leonardo Melo",
+    brand: "vivca",
+    serviceType: "TCP",
     onboardingMaster: null,
     balance: {
       available: { bs: "42500.00", usd: "425.00" },

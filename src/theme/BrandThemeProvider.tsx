@@ -122,12 +122,15 @@ export function BrandThemeProvider({ children }: Readonly<{ children: ReactNode 
 
   useEffect(() => {
     document.documentElement.dataset.brand = brandId;
+    const fullMotionPreview = process.env.NODE_ENV !== "production"
+      && new URLSearchParams(window.location.search).get("motion") === "full";
+    document.documentElement.dataset.homeMotion = fullMotionPreview ? "full" : "system";
     document.body.style.fontFamily = brand.fontFamily;
     document.body.style.backgroundColor = brand.color.background;
 
     const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (themeMeta) themeMeta.content = brand.color.brandDeep;
-  }, [brand, brandId]);
+  }, [brand, brandId, pathname]);
 
   const setBrandId = useCallback(
     (nextBrandId: BrandId) => {

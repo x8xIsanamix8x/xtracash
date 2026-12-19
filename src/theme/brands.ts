@@ -2,7 +2,8 @@ export type BrandId =
   | "default"
   | "la-mundial"
   | "caja-de-ahorro"
-  | "bovem-capital";
+  | "bovem-capital"
+  | "vivca";
 
 export type BrandPalette = Readonly<{
   navy: string;
@@ -28,6 +29,7 @@ export type BrandPalette = Readonly<{
   text: string;
   textSecondary: string;
   focus: string;
+  onPrimary?: string;
   onDark: string;
   danger: string;
   positive: string;
@@ -287,6 +289,65 @@ export const brandThemes: Readonly<Record<BrandId, BrandThemeConfig>> = {
       logoSurface: "#FFFFFF",
       calendarBlue: "#C41E2E",
       calendarSelectedBlue: "#8B1A2B",
+    },
+    radius: {
+      balance: 28,
+      card: 20,
+      inset: 16,
+    },
+    shape: {
+      borderRadius: 12,
+    },
+  },
+  vivca: {
+    id: "vivca",
+    fontFamily: 'var(--font-poppins), "Poppins", Arial, Helvetica, sans-serif',
+    logo: {
+      src: "/brands/vivca-logo.png",
+      alt: "VIVCA",
+      width: 32,
+      height: 32,
+      appName: "VIVCA",
+      full: {
+        src: "/brands/vivca-logo.png",
+        width: 137,
+        height: 137,
+      },
+    },
+    color: {
+      navy: "#163353",
+      availableCard: "#163353",
+      primary: "#00ACC1",
+      installmentsPrimary: "#00ACC1",
+      brandDeep: "#163353",
+      violet: "#007C8C",
+      orange: "#00ACC1",
+      accent: "#00ACC1",
+      brandLogo: "#00ACC1",
+      ctaBg: "#00ACC1",
+      ctaHoverBg: "#0097A7",
+      greetingHighlight: "#007C8C",
+      background: "#F5F7FA",
+      surfaceTint: "#F0FAFB",
+      paper: "#FFFFFF",
+      lavender: "#A8DDE3",
+      lavenderAlt: "#D4EFF2",
+      neutralSurface: "#EEF5F6",
+      neutral: "#6C757D",
+      neutralAlt: "#6C757D",
+      text: "#212529",
+      textSecondary: "#6C757D",
+      focus: "#00ACC1",
+      onPrimary: "#212529",
+      onDark: "#FFFFFF",
+      danger: "#D32F2F",
+      positive: "#28A745",
+      positiveBright: "#28A745",
+      white: "#FFFFFF",
+      black: "#000000",
+      logoSurface: "#FFFFFF",
+      calendarBlue: "#00ACC1",
+      calendarSelectedBlue: "#163353",
     },
     radius: {
       balance: 28,

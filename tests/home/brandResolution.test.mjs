@@ -76,6 +76,52 @@ test("resuelve las marcas Caja de Ahorro y Bovem Capital en resumen y preview", 
   assert.equal(resolvePreviewBrandOverride("?brand=bovem-capital", "bovem-capital", "production"), null);
 });
 
+test("resuelve VIVCA por código o nombre con normalización y sin coincidencias parciales", () => {
+  assert.equal(resolveBrandIdFromRawSummary({ empresa: { codigo: "VIVCA" } }), "vivca");
+  assert.equal(resolveBrandIdFromRawSummary({ empresa: { nombre: "VIVCA C.A." } }), "vivca");
+  assert.equal(resolveBrandIdFromRawSummary({ companyName: "  VíVcÁ c.a.  " }), "vivca");
+  assert.equal(resolveBrandIdFromRawSummary({ brand: "vivca" }), "vivca");
+  assert.equal(resolveBrandIdFromRawSummary({ companyCode: "VIVCASH" }), "default");
+  assert.equal(resolveBrandIdFromRawSummary({ companyName: "AVIVCA C.A." }), "default");
+  assert.equal(resolveBrandIdFromRawSummary({ companyName: "VIVCAÑ C.A." }), "default");
+});
+
+test("una empresa TCP nombrada conserva su identidad y VIVCA usa su tema", () => {
+  assert.equal(resolveBrandIdFromRawSummary({
+    empresa: { codigo: "EMPRESA_NUEVA", nombre: "Empresa Nueva", tipoServicio: "TCP" },
+  }), "default");
+  assert.equal(resolveBrandIdFromRawSummary({
+    empresa: { codigo: "VIVCA", nombre: "VIVCA C.A.", tipoServicio: "TCP" },
+  }), "vivca");
+});
+
+test("VIVCA se persiste y admite preview solo fuera de producción", () => {
+  assert.equal(parseStoredBrandId("vivca"), "vivca");
+  assert.equal(resolvePreviewBrandOverride("?brand=vivca", undefined, "development"), "vivca");
+  assert.equal(resolvePreviewBrandOverride("?brand=V%C3%8DVCA", undefined, "test"), "vivca");
+  assert.equal(resolvePreviewBrandOverride("", "VIVCA", "development"), "vivca");
+  assert.equal(resolvePreviewBrandOverride("?brand=vivca", "vivca", "production"), null);
+  assert.equal(resolvePreviewBrandOverride("?brand=vivcash", undefined, "development"), null);
+});
+
+test("resumen y líneas de billetera propagan el tema VIVCA", () => {
+  const summary = parseNewBusinessHomeData({
+    ...newBusinessHomeMocks.active,
+    empresa: { codigo: "VIVCA", nombre: "VIVCA C.A." },
+  });
+  assert.ok(summary);
+  assert.equal(summary.brand, "vivca");
+
+  const lines = parseWalletLines({
+    lineas: [{
+      lineaId: "line-vivca",
+      empresa: { codigo: "VIVCA", nombre: "VIVCA C.A.", tipoServicio: "TCP" },
+    }],
+  });
+  assert.ok(lines);
+  assert.equal(lines[0].brandId, "vivca");
+});
+
 test("TCP (La Mundial) conserva Usar mi disponible con cuota en mora si la línea sigue activa", () => {
   const laMundialOverdue = {
     ...newBusinessHomeMocks.active,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -26,6 +26,9 @@ type MultiCompanyWalletStackProps = Readonly<{
 }>;
 
 const COMPACT_PEEK_LIMIT = 2;
+const CARD_EXIT_DURATION = 320;
+const CARD_EXCHANGE_DURATION = 760;
+const CARD_EXCHANGE_EASING = "cubic-bezier(0.3, 0, 0.2, 1)";
 
 export function formatWalletBs(value: number): string {
   return `Bs. ${new Intl.NumberFormat("es-VE", {
@@ -94,7 +97,126 @@ export function MultiCompanyWalletStack({
   onSelectLine,
 }: MultiCompanyWalletStackProps) {
   const [isVisible, setIsVisible] = useState(true);
-  const [hasChangedCompany, setHasChangedCompany] = useState(false);
+  const stackRef = useRef<HTMLDivElement | null>(null);
+  const activeCardRef = useRef<HTMLDivElement | null>(null);
+  const stackedCardRefs = useRef(new Map<string, HTMLButtonElement>());
+  const pendingExchangeRef = useRef<{
+    positions: Map<string, DOMRect>;
+    height: number;
+  } | null>(null);
+
+  const outgoingAnimationRef = useRef<Animation | null>(null);
+  const selectionSequenceRef = useRef(0);
+
+  useEffect(() => () => {
+    selectionSequenceRef.current += 1;
+    outgoingAnimationRef.current?.cancel();
+  }, []);
+
+  useLayoutEffect(() => {
+    selectionSequenceRef.current += 1;
+    outgoingAnimationRef.current?.cancel();
+    outgoingAnimationRef.current = null;
+    const exchange = pendingExchangeRef.current;
+    pendingExchangeRef.current = null;
+    const activeCard = activeCardRef.current;
+    if (
+      !exchange
+      || !activeCard
+      || typeof activeCard.animate !== "function"
+    ) return;
+
+    if (document.documentElement.dataset.homeMotion !== "full"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const fade = activeCard.animate([{ opacity: 0.82 }, { opacity: 1 }], {
+        duration: 200,
+        easing: "ease-in-out",
+      });
+      return () => fade.cancel();
+    }
+
+    const animations: Animation[] = [];
+    const timing = { duration: CARD_EXCHANGE_DURATION, easing: CARD_EXCHANGE_EASING };
+    const previousActivePosition = exchange.positions.get(activeLineId);
+    const activePosition = activeCard.getBoundingClientRect();
+    const startY = Math.min(-64, Math.max(-150,
+      (previousActivePosition?.top ?? activePosition.top - 56) - activePosition.top,
+    ));
+
+    // La empresa elegida sale de la pila y se asienta al frente sin desaparecer.
+    animations.push(activeCard.animate([
+      { transform: `translate3d(0, ${startY}px, 0) rotate(3deg) scale(0.91)`, boxShadow: "0 24px 36px rgba(14, 21, 64, 0.22)" },
+      { transform: "translate3d(0, 6px, 0) rotate(-0.4deg) scale(1.012)", offset: 0.84, boxShadow: "0 18px 26px rgba(14, 21, 64, 0.18)" },
+      { transform: "translate3d(0, 0, 0) rotate(0deg) scale(1)", boxShadow: "0 12px 16px rgba(14, 21, 64, 0.14)" },
+    ], timing));
+
+    // Las demas tarjetas viajan desde su posicion anterior, incluida la que sale.
+    for (const [lineaId, card] of stackedCardRefs.current) {
+      const previous = exchange.positions.get(lineaId);
+      if (!previous) continue;
+      const offset = previous.top - card.getBoundingClientRect().top;
+      if (Math.abs(offset) < 1) continue;
+      animations.push(card.animate([
+        { transform: `translate3d(0, ${offset}px, 0) scale(0.98)` },
+        { transform: "translate3d(0, 0, 0) scale(1)" },
+      ], timing));
+    }
+
+    const stack = stackRef.current;
+    if (stack) {
+      const nextHeight = stack.getBoundingClientRect().height;
+      if (Math.abs(exchange.height - nextHeight) > 1) {
+        animations.push(stack.animate([
+          { height: `${exchange.height}px` },
+          { height: `${nextHeight}px` },
+        ], timing));
+      }
+    }
+
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [activeLineId]);
+
+  const handleSelectLine = async (lineaId: string) => {
+    if (lineaId === activeLineId) return;
+    const sequence = ++selectionSequenceRef.current;
+    const positions = new Map<string, DOMRect>();
+    for (const [id, card] of stackedCardRefs.current) {
+      positions.set(id, card.getBoundingClientRect());
+    }
+    const activeCard = activeCardRef.current;
+    if (activeCard) positions.set(activeLineId, activeCard.getBoundingClientRect());
+    const height = stackRef.current?.getBoundingClientRect().height ?? 0;
+    const currentTransform = activeCard ? getComputedStyle(activeCard).transform : "none";
+    outgoingAnimationRef.current?.cancel();
+
+    if (
+      activeCard
+      && typeof activeCard.animate === "function"
+      && (document.documentElement.dataset.homeMotion === "full"
+        || !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    ) {
+      // Primero sale la tarjeta anterior, conservando sus datos y su tema.
+      const outgoing = activeCard.animate([
+        { transform: currentTransform },
+        { transform: "translate3d(-10px, -26px, 0) rotate(-4deg) scale(0.94)" },
+      ], {
+        duration: CARD_EXIT_DURATION,
+        easing: "ease-in-out",
+        fill: "forwards",
+      });
+      outgoingAnimationRef.current = outgoing;
+      try {
+        await outgoing.finished;
+      } catch {
+        return;
+      }
+    }
+
+    // Una seleccion posterior reemplaza la pendiente sin cambiar a una empresa intermedia.
+    if (selectionSequenceRef.current !== sequence) return;
+    pendingExchangeRef.current = { positions, height };
+    onSelectLine(lineaId);
+  };
 
   const activeIndex = Math.max(
     0,
@@ -118,8 +240,9 @@ export function MultiCompanyWalletStack({
   return (
     <Box
       component="section"
-      aria-label={`Wallet de ${lines.length} empresas vinculadas`}
-      sx={{ position: "relative" }}
+      ref={stackRef}
+      aria-label={`${lines.length} empresas vinculadas`}
+      sx={{ position: "relative", isolation: "isolate" }}
     >
       {expanded && (
         <Box
@@ -182,10 +305,11 @@ export function MultiCompanyWalletStack({
               key={line.lineaId}
               component="button"
               type="button"
-              onClick={() => {
-                setHasChangedCompany(true);
-                onSelectLine(line.lineaId);
+              ref={(node: HTMLButtonElement | null) => {
+                if (node) stackedCardRefs.current.set(line.lineaId, node);
+                else stackedCardRefs.current.delete(line.lineaId);
               }}
+              onClick={() => { void handleSelectLine(line.lineaId); }}
               aria-label={`Línea ${line.empresa.nombre}, ${index + 1} de ${lines.length}, disponible ${formatWalletBs(line.disponible.bs)}`}
               sx={{
                 all: "unset",
@@ -282,7 +406,8 @@ export function MultiCompanyWalletStack({
 
         {/* Tarjeta activa al frente */}
         <Box
-          key={activeLine.lineaId}
+          ref={activeCardRef}
+          data-active-line-id={activeLine.lineaId}
           aria-live="polite"
           sx={{
             position: "relative",
@@ -294,15 +419,12 @@ export function MultiCompanyWalletStack({
             px: "20px",
             py: "16px",
             boxShadow: "0 12px 16px rgba(14, 21, 64, 0.14)",
-            animation: hasChangedCompany
-              ? "wallet-card-settle 300ms cubic-bezier(0.22, 1, 0.36, 1) both"
-              : "none",
-            "@keyframes wallet-card-settle": {
-              from: { transform: "translateY(-14px)" },
-              to: { transform: "translateY(0)" },
-            },
+            transformOrigin: "50% 15%",
+            transition: "background-color 900ms ease-in-out",
             "@media (prefers-reduced-motion: reduce)": {
-              animation: "none",
+              'html:not([data-home-motion="full"]) &': {
+                transition: "background-color 200ms ease-in-out",
+              },
             },
           }}
         >
@@ -380,6 +502,9 @@ export function MultiCompanyWalletStack({
                     borderRadius: "999px",
                     bgcolor: "#FFFFFF",
                     transition: "width 240ms ease",
+                    "@media (prefers-reduced-motion: reduce)": {
+                      'html:not([data-home-motion="full"]) &': { transition: "none" },
+                    },
                   }}
                 />
               </Box>
@@ -414,7 +539,9 @@ export function MultiCompanyWalletStack({
                 >
                   {dueDateLabel
                     ? `Siguiente cuota · Vence ${dueDateLabel}`
-                    : "Estado de pagos"}
+                    : activeLine.empresa.tipoServicio === "TCP"
+                      ? "Corte mensual · Día 14"
+                      : "Estado de pagos"}
                 </Typography>
                 <Typography
                   sx={{
@@ -427,7 +554,9 @@ export function MultiCompanyWalletStack({
                 >
                   {activeLine.pagoMinimo.bs > 0
                     ? (isVisible ? formatWalletBs(activeLine.pagoMinimo.bs) : "Bs. ••••")
-                    : "Al día"}
+                    : activeLine.empresa.tipoServicio === "TCP" && activeLine.pagoTotal.bs > 0
+                      ? "Sin corte aún"
+                      : "Al día"}
                 </Typography>
               </Stack>
               <Button
@@ -482,7 +611,7 @@ export function MultiCompanyWalletStack({
                 px: "16px",
                 textTransform: "none",
                 bgcolor: activeTheme.color.ctaBg,
-                color: "#FFFFFF",
+                color: activeTheme.color.onPrimary ?? activeTheme.color.white,
                 fontSize: "0.875rem",
                 fontWeight: 700,
                 letterSpacing: "-0.02em",

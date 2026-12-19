@@ -161,7 +161,7 @@ export function PwaInstallGuide({ autoOpen }: Readonly<{ autoOpen: boolean }>) {
             minHeight: 48,
             borderRadius: 99,
             bgcolor: brand.color.ctaBg,
-            color: isDefault ? "secondary.main" : brand.color.onDark,
+            color: isDefault ? "secondary.main" : (brand.color.onPrimary ?? brand.color.onDark),
             fontWeight: 800,
             "&:hover": { bgcolor: ctaHoverBg },
           }}

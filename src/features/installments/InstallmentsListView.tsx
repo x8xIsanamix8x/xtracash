@@ -10,6 +10,7 @@ import {
 import { Button, Skeleton, Stack } from "@mui/material";
 import { darken } from "@mui/material/styles";
 
+import { isValidLineId, readActiveLineId, readActiveLineIsTcp, writeActiveLineId } from "@/features/home/activeLineStorage";
 import { useBrandTheme } from "@/theme/BrandThemeProvider";
 
 import { getCaracasCalendarDate } from "./calendarDate";
@@ -57,7 +58,14 @@ function ListSkeleton() {
 
 export function InstallmentsListView({ variant = "standard", lineaId = null }: Readonly<{ variant?: "standard" | "marketplace"; lineaId?: string | null }>) {
   const { brand } = useBrandTheme();
-  const overview = useInstallmentsOverview(lineaId);
+  const [resolvedLineId] = useState<string | null>(() => {
+    if (isValidLineId(lineaId)) {
+      writeActiveLineId(lineaId);
+      return lineaId;
+    }
+    return readActiveLineId();
+  });
+  const overview = useInstallmentsOverview(resolvedLineId);
   const pillSx = getPillButtonSx(brand.color.installmentsPrimary);
 
   const content = (() => {
@@ -134,7 +142,8 @@ function InstallmentsCalendarPanel({
   } as const;
 
   const [today] = useState(() => getCaracasCalendarDate());
-  const allowPartialMora = variant === "standard" && brandId === "la-mundial";
+  const allowPartialMora = variant === "standard"
+    && (readActiveLineIsTcp() || brandId === "la-mundial");
   const entries = useMemo(
     () => createCalendarEntries(schedules, today, { allowPartialMora }),
     [schedules, today, allowPartialMora],
