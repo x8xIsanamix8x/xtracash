@@ -232,9 +232,11 @@ export function MobilePaymentView() {
   const [selfProfile, setSelfProfile] = useState<ProfilePersonalInfo | null>(null);
   const [isLoadingSelfProfile, setIsLoadingSelfProfile] = useState(false);
   const selfProfileAbortRef = useRef<AbortController | null>(null);
-  const [liveQuote, setLiveQuote] = useState<MobilePaymentQuote | null>(null);
-  const [isQuoting, setIsQuoting] = useState(false);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteResult, setQuoteResult] = useState<{
+    request: { amount: number; lineaId: string | null };
+    quote: MobilePaymentQuote | null;
+    error: string | null;
+  } | null>(null);
   const [suppressDirectoryFocusRestore, setSuppressDirectoryFocusRestore] =
     useState(false);
   const [directoryEntries, setDirectoryEntries] =
@@ -421,52 +423,37 @@ export function MobilePaymentView() {
 
   const parsedAmountMinorUnits = useMemo(() => parseAmountToMinorUnits(amount), [amount]);
 
-  useEffect(() => {
-    if (
-      contextStatus !== "ready"
-      || step !== "details"
-      || isTcp
-      || (recipientMode !== "directory" && recipientMode !== "self")
-      || parsedAmountMinorUnits === null
-      || parsedAmountMinorUnits <= 0
-    ) {
-      setLiveQuote(null);
-      setIsQuoting(false);
-      setQuoteError(null);
-      return;
-    }
+  const canQuote = contextStatus === "ready" && step === "details" && !isTcp
+    && (recipientMode === "directory" || recipientMode === "self")
+    && parsedAmountMinorUnits !== null && parsedAmountMinorUnits > 0;
+  const exceedsAvailable = canQuote && parsedAmountMinorUnits! > availableMinorUnits;
+  // Object identity binds results to this specific request, including A → B → A edits.
+  const quoteRequest = useMemo(() => canQuote && !exceedsAvailable
+    ? { amount: parsedAmountMinorUnits!, lineaId: paymentLineId }
+    : null, [canQuote, exceedsAvailable, parsedAmountMinorUnits, paymentLineId, recipientMode, availableMinorUnits]);
+  const currentQuoteResult = quoteRequest !== null && quoteResult?.request === quoteRequest ? quoteResult : null;
+  const liveQuote = currentQuoteResult?.quote ?? null;
+  const isQuoting = quoteRequest !== null && currentQuoteResult === null;
+  const quoteError = exceedsAvailable ? "El monto supera tu disponible." : currentQuoteResult?.error ?? null;
 
-    if (parsedAmountMinorUnits > availableMinorUnits) {
-      setLiveQuote(null);
-      setIsQuoting(false);
-      setQuoteError("El monto supera tu disponible.");
-      return;
-    }
+  useEffect(() => {
+    if (!quoteRequest) return;
 
     const controller = new AbortController();
-    setIsQuoting(true);
-    setQuoteError(null);
 
     const timer = window.setTimeout(() => {
-      void quoteMobilePayment(parsedAmountMinorUnits, paymentLineId, controller.signal)
+      void quoteMobilePayment(quoteRequest.amount, quoteRequest.lineaId, controller.signal)
         .then((quote) => {
           if (controller.signal.aborted) return;
-          setLiveQuote(quote);
-          setQuoteError(null);
+          setQuoteResult({ request: quoteRequest, quote, error: null });
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
-          setLiveQuote(null);
-          if (error instanceof MobilePaymentServiceError && error.type === "conflict" && error.detail) {
-            setQuoteError(error.detail);
-          } else {
-            setQuoteError(null);
-          }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) {
-            setIsQuoting(false);
-          }
+          setQuoteResult({
+            request: quoteRequest,
+            quote: null,
+            error: error instanceof MobilePaymentServiceError && error.type === "conflict" && error.detail ? error.detail : null,
+          });
         });
     }, 320);
 
@@ -474,7 +461,7 @@ export function MobilePaymentView() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [availableMinorUnits, contextStatus, isTcp, parsedAmountMinorUnits, paymentLineId, recipientMode, step]);
+  }, [quoteRequest]);
 
   useEffect(() => {
     if (contextStatus !== "ready" && contextStatus !== "preview") return;
