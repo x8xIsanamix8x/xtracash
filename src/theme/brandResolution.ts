@@ -1,3 +1,5 @@
+import { normalizeHexColor, type ActiveCompanyBranding } from "@/features/branding/contract";
+
 import type { BrandId } from "./brands";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -186,4 +188,31 @@ export function resolvePreviewBrandOverride(
   if (fromEnv) return fromEnv;
 
   return null;
+}
+
+/** Empresa ficticia para la vista previa local de la personalización (sin backoffice). */
+export const PREVIEW_COMPANY_ID = "00000000-0000-4000-8000-000000000664";
+
+/**
+ * Vista previa local de la personalización de empresa (IMOV-664): `?branding=0F766E` pinta la app
+ * con ese color y `?branding=reset` la quita. Bloqueada en producción.
+ */
+export function resolvePreviewCompanyBranding(
+  search: string,
+  nodeEnv = process.env.NODE_ENV,
+): ActiveCompanyBranding | "reset" | null {
+  if (nodeEnv === "production") return null;
+  const value = new URLSearchParams(search).get("branding");
+  if (value === null) return null;
+  const token = value.trim().toLowerCase();
+  if (token === "reset" || token === "clear") return "reset";
+  const color = normalizeHexColor(value);
+  if (!color) return null;
+  return {
+    empresaId: PREVIEW_COMPANY_ID,
+    name: "Empresa de prueba",
+    color,
+    initials: "EP",
+    hasLogo: false,
+  };
 }

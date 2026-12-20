@@ -23,8 +23,7 @@ import { hasSeenInstallGuide, markInstallGuideSeen } from "./installGuidePrefere
 import { usePwaInstall } from "./PwaProvider";
 
 export function PwaInstallGuide({ autoOpen }: Readonly<{ autoOpen: boolean }>) {
-  const { brand, brandId } = useBrandTheme();
-  const isDefault = brandId === "default";
+  const { brand, isDefaultLook: isDefault } = useBrandTheme();
   const highlightAccent = isDefault ? "#FFB36B" : "#93C5FD";
   const ctaHoverBg = isDefault ? "#FF922E" : brand.color.ctaHoverBg;
   const { installAvailability } = usePwaInstall();

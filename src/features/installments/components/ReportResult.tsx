@@ -12,9 +12,9 @@ import { getPillButtonSx } from "./StateCard";
 export type ReportSummaryRow = Readonly<{ label: string; value: string }>;
 
 function Seal({ tone }: Readonly<{ tone: "success" | "error" }>) {
-  const { brand, brandId } = useBrandTheme();
+  const { brand, isDefaultLook } = useBrandTheme();
   const main = tone === "success" ? brand.color.positive : brand.color.danger;
-  const iconColor = tone === "success" && brandId === "default" ? brand.color.navy : brand.color.white;
+  const iconColor = tone === "success" && isDefaultLook ? brand.color.navy : brand.color.white;
   return (
     <Box
       aria-hidden="true"

@@ -37,8 +37,7 @@ type MobilePaymentGuideProps = Readonly<{
 }>;
 
 export function MobilePaymentGuide({ autoOpen, disabled, isTcp = false }: MobilePaymentGuideProps) {
-  const { brand, brandId } = useBrandTheme();
-  const isDefault = brandId === "default";
+  const { brand, isDefaultLook: isDefault } = useBrandTheme();
   const highlightAccent = isDefault ? "#FFB36B" : "#93C5FD";
   const ctaHoverBg = isDefault ? "#FF9638" : brand.color.ctaHoverBg;
   const [open, setOpen] = useState(false);

@@ -204,7 +204,7 @@ function writeStoredSelfBankCode(bankCode: string) {
 
 export function MobilePaymentView() {
   const router = useRouter();
-  const { brand, brandId, setBrandId } = useBrandTheme();
+  const { brand, isDefaultLook, setBrandId } = useBrandTheme();
   const [contextStatus, setContextStatus] =
     useState<PaymentContextStatus>("loading");
   const [step, setStep] = useState<MobilePaymentStep>("details");
@@ -1266,7 +1266,7 @@ export function MobilePaymentView() {
         display: "flex",
         flexDirection: "column",
         bgcolor: isPaymentFlowReady
-          ? (brandId === "default" ? "#F0EFFF" : brand.color.surfaceTint)
+          ? (isDefaultLook ? "#F0EFFF" : brand.color.surfaceTint)
           : "background.default",
         pt: isPaymentFlowReady
             ? "max(1.25rem, env(safe-area-inset-top))"
