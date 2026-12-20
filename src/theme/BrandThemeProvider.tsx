@@ -12,19 +12,37 @@ import {
 import { ThemeProvider } from "@mui/material";
 import { usePathname } from "next/navigation";
 
+import {
+  parseStoredCompanyBranding,
+  type ActiveCompanyBranding,
+} from "@/features/branding/contract";
+
 import { brandThemes, type BrandId, type BrandThemeConfig } from "./brands";
-import { parseStoredBrandId, resolvePreviewBrandOverride } from "./brandResolution";
+import {
+  parseStoredBrandId,
+  resolvePreviewBrandOverride,
+  resolvePreviewCompanyBranding,
+} from "./brandResolution";
+import { resolveBrandTheme } from "./companyPalette";
 import { createAppTheme } from "./theme";
 
 const BRAND_STORAGE_KEY = "impulsate:brand";
 const PREVIEW_STORAGE_KEY = "impulsate:brand-preview";
+const COMPANY_BRANDING_STORAGE_KEY = "impulsate:company-branding";
 const PUBLIC_AUTH_ROUTES = new Set(["/", "/register", "/activate", "/recover-password"]);
 
 export type BrandThemeContextValue = Readonly<{
+  /** Marca de negocio (define tipografía y reglas como La Mundial TCP). */
   brandId: BrandId;
+  /** Tema efectivo: la marca de negocio con la personalización de la empresa aplicada. */
   brand: BrandThemeConfig;
+  /** Personalización activa de la empresa (color y/o logo propios), o null. */
+  company: ActiveCompanyBranding | null;
+  /** true solo con el aspecto original de Impúlsate (sin marca propia ni personalización de empresa). */
+  isDefaultLook: boolean;
   isPreviewOverride: boolean;
   setBrandId: (brandId: BrandId) => void;
+  setCompanyBranding: (company: ActiveCompanyBranding | null) => void;
   resetBrand: () => void;
 }>;
 
@@ -51,6 +69,32 @@ export function BrandThemeProvider({ children }: Readonly<{ children: ReactNode 
   const pathname = usePathname();
   const [brandId, setBrandIdState] = useState<BrandId>("default");
   const [isPreviewOverride, setIsPreviewOverride] = useState(false);
+  const [company, setCompanyState] = useState<ActiveCompanyBranding | null>(null);
+  const [isCompanyPreview, setIsCompanyPreview] = useState(false);
+
+  useEffect(() => {
+    if (PUBLIC_AUTH_ROUTES.has(pathname)) {
+      safeWriteStorage(window.localStorage, COMPANY_BRANDING_STORAGE_KEY, null);
+      const frame = window.requestAnimationFrame(() => setCompanyState(null));
+      return () => window.cancelAnimationFrame(frame);
+    }
+
+    const preview = resolvePreviewCompanyBranding(window.location.search);
+    if (preview !== null) {
+      const frame = window.requestAnimationFrame(() => {
+        setIsCompanyPreview(preview !== "reset");
+        setCompanyState(preview === "reset"
+          ? parseStoredCompanyBranding(safeReadStorage(window.localStorage, COMPANY_BRANDING_STORAGE_KEY))
+          : preview);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+    if (isCompanyPreview) return undefined;
+
+    const stored = parseStoredCompanyBranding(safeReadStorage(window.localStorage, COMPANY_BRANDING_STORAGE_KEY));
+    const frame = window.requestAnimationFrame(() => setCompanyState(stored));
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname, isCompanyPreview]);
 
   useEffect(() => {
     const queryOverride = resolvePreviewBrandOverride(window.location.search);
@@ -118,10 +162,13 @@ export function BrandThemeProvider({ children }: Readonly<{ children: ReactNode 
     return undefined;
   }, [pathname]);
 
-  const brand = brandThemes[brandId];
+  const brand = useMemo(() => resolveBrandTheme(brandId, company), [brandId, company]);
+  const isDefaultLook = brandId === "default" && company === null;
 
   useEffect(() => {
     document.documentElement.dataset.brand = brandId;
+    if (company) document.documentElement.dataset.companyBrand = company.empresaId;
+    else delete document.documentElement.dataset.companyBrand;
     const fullMotionPreview = process.env.NODE_ENV !== "production"
       && new URLSearchParams(window.location.search).get("motion") === "full";
     document.documentElement.dataset.homeMotion = fullMotionPreview ? "full" : "system";
@@ -130,7 +177,7 @@ export function BrandThemeProvider({ children }: Readonly<{ children: ReactNode 
 
     const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (themeMeta) themeMeta.content = brand.color.brandDeep;
-  }, [brand, brandId, pathname]);
+  }, [brand, brandId, company, pathname]);
 
   const setBrandId = useCallback(
     (nextBrandId: BrandId) => {
@@ -141,11 +188,27 @@ export function BrandThemeProvider({ children }: Readonly<{ children: ReactNode 
     [isPreviewOverride],
   );
 
+  const setCompanyBranding = useCallback(
+    (nextCompany: ActiveCompanyBranding | null) => {
+      safeWriteStorage(
+        window.localStorage,
+        COMPANY_BRANDING_STORAGE_KEY,
+        nextCompany ? JSON.stringify(nextCompany) : null,
+      );
+      if (isCompanyPreview) return;
+      setCompanyState(nextCompany);
+    },
+    [isCompanyPreview],
+  );
+
   const resetBrand = useCallback(() => {
     safeWriteStorage(window.localStorage, BRAND_STORAGE_KEY, null);
+    safeWriteStorage(window.localStorage, COMPANY_BRANDING_STORAGE_KEY, null);
     safeWriteStorage(window.sessionStorage, PREVIEW_STORAGE_KEY, null);
     setIsPreviewOverride(false);
+    setIsCompanyPreview(false);
     setBrandIdState("default");
+    setCompanyState(null);
   }, []);
 
   const muiTheme = useMemo(() => createAppTheme(brand), [brand]);
@@ -154,11 +217,14 @@ export function BrandThemeProvider({ children }: Readonly<{ children: ReactNode 
     () => ({
       brandId,
       brand,
+      company,
+      isDefaultLook,
       isPreviewOverride,
       setBrandId,
+      setCompanyBranding,
       resetBrand,
     }),
-    [brandId, brand, isPreviewOverride, setBrandId, resetBrand],
+    [brandId, brand, company, isDefaultLook, isPreviewOverride, setBrandId, setCompanyBranding, resetBrand],
   );
 
   return (
@@ -175,8 +241,11 @@ export function useBrandTheme(): BrandThemeContextValue {
   return {
     brandId: "default",
     brand: brandThemes.default,
+    company: null,
+    isDefaultLook: true,
     isPreviewOverride: false,
     setBrandId: () => undefined,
+    setCompanyBranding: () => undefined,
     resetBrand: () => undefined,
   };
 }

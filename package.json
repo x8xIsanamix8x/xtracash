@@ -10,6 +10,7 @@
     "test:mobile-payment": "node --no-warnings --experimental-strip-types --test tests/mobile-payment/*.test.mjs",
     "test:auth": "node --no-warnings --experimental-strip-types --test tests/auth/*.test.mjs",
     "test:home": "node --no-warnings --experimental-strip-types --test tests/home/*.test.mjs",
+    "test:branding": "node --no-warnings --experimental-strip-types --test tests/branding/*.test.mjs",
     "test:installments": "node --no-warnings --experimental-strip-types --test tests/installments/*.test.mjs",
     "test:marketplace": "node --no-warnings --experimental-strip-types --test tests/marketplace/*.test.mjs",
     "test:e2e": "playwright test",

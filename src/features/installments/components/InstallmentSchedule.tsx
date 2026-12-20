@@ -62,10 +62,10 @@ function getStatusStyles(
 
 /** Una hoja de calendario: mes arriba, día grande, número de cuota, monto y estado. */
 function CalendarCard({ item, variant }: Readonly<{ item: ScheduleItem; variant: "standard" | "marketplace" }>) {
-  const { brand, brandId } = useBrandTheme();
+  const { brand, isDefaultLook } = useBrandTheme();
   const { color } = brand;
   const primary = variant === "marketplace" ? installmentsPrimary : color.installmentsPrimary;
-  const style = getStatusStyles(color, primary, brandId === "default")[item.status.kind];
+  const style = getStatusStyles(color, primary, isDefaultLook)[item.status.kind];
   const isHighlighted = item.isNext || item.status.kind === "next";
 
   return (

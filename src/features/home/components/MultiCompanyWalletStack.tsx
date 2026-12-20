@@ -13,7 +13,8 @@ import {
 import { Box, Button, IconButton, Stack, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
-import { brandThemes } from "@/theme/brands";
+import { CompanyLogo } from "@/components/CompanyLogo";
+import { resolveBrandTheme } from "@/theme/companyPalette";
 import type { HomeDashboardViewModel } from "../newBusinessTypes";
 import type { WalletCompanyLine } from "../walletLines";
 
@@ -55,7 +56,27 @@ function CompanyMark({
   line: WalletCompanyLine;
   size?: number;
 }>) {
-  const theme = brandThemes[line.brandId];
+  const theme = resolveBrandTheme(line.brandId, line.branding ?? null);
+  if (line.branding) {
+    return (
+      <Box
+        sx={{
+          width: size,
+          height: size,
+          borderRadius: "7px",
+          bgcolor: "rgba(255, 255, 255, 0.96)",
+          display: "grid",
+          placeItems: "center",
+          flexShrink: 0,
+          overflow: "hidden",
+          p: "2px",
+          boxShadow: "0 1px 3px rgba(0,0,0,0.14)",
+        }}
+      >
+        <CompanyLogo company={line.branding} fallbackColor={theme.color.primary} size={size - 4} />
+      </Box>
+    );
+  }
   return (
     <Box
       sx={{
@@ -227,7 +248,7 @@ export function MultiCompanyWalletStack({
 
   const otherLines = lines.filter((line) => line.lineaId !== activeLine.lineaId);
   const visibleStackedLines = expanded ? otherLines : otherLines.slice(0, COMPACT_PEEK_LIMIT);
-  const activeTheme = brandThemes[activeLine.brandId];
+  const activeTheme = resolveBrandTheme(activeLine.brandId, activeLine.branding ?? null);
   const progressPct = activeLine.limite.bs > 0
     ? Math.min(100, Math.max(0, (activeLine.usado.bs / activeLine.limite.bs) * 100))
     : 0;
@@ -276,7 +297,7 @@ export function MultiCompanyWalletStack({
 
       <Stack spacing={0}>
         {visibleStackedLines.map((line, index) => {
-          const lineTheme = brandThemes[line.brandId];
+          const lineTheme = resolveBrandTheme(line.brandId, line.branding ?? null);
           const isOverdueOrBlocked = line.estado === "BLOQUEADA"
             || line.estado === "SUSPENDIDA"
             || line.estadoPago === "BLOQUEADA";

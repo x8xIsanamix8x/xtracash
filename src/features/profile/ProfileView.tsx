@@ -58,7 +58,7 @@ export function ProfileView({ biometricEnabled = false, initialTab = "informatio
   initialTab?: ProfileTab;
 }>) {
   const router = useRouter();
-  const { brand, brandId, resetBrand } = useBrandTheme();
+  const { brand, isDefaultLook, resetBrand } = useBrandTheme();
   const showBiometricAccess = biometricEnabled;
   const [status, setStatus] = useState<ProfileStatus>("loading");
   const [personalInfo, setPersonalInfo] = useState<ProfilePersonalInfo | null>(
@@ -240,10 +240,10 @@ export function ProfileView({ biometricEnabled = false, initialTab = "informatio
                 display: "grid",
                 placeItems: "center",
                 borderRadius: "50%",
-                bgcolor: brandId === "default" ? "#ECEBFF" : brand.color.neutralSurface,
+                bgcolor: isDefaultLook ? "#ECEBFF" : brand.color.neutralSurface,
               }}
             >
-              {brandId === "default" ? (
+              {isDefaultLook ? (
                 <Image
                   alt=""
                   aria-hidden="true"

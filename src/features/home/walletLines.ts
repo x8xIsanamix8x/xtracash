@@ -1,3 +1,4 @@
+import type { ActiveCompanyBranding } from "@/features/branding/contract";
 import type { BrandId } from "@/theme/brands";
 import { resolveBrandIdFromRawSummary } from "@/theme/brandResolution";
 
@@ -28,6 +29,8 @@ export type WalletCompanyLine = Readonly<{
   pagoTotal: WalletAmount;
   fechaLimite: string | null;
   brandId: BrandId;
+  /** Personalización de la empresa (IMOV-664); la agrega el cliente tras consultarla. */
+  branding?: ActiveCompanyBranding | null;
 }>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -102,6 +105,8 @@ export function parseWalletLines(raw: unknown): WalletCompanyLine[] | null {
 
   return lines;
 }
+
+const DEMO_BRANDED_COMPANY_ID = "6a0f1c2e-0b7d-4e3a-9c64-000000000664";
 
 /** Datos de demostración solo para vista previa local (?wallet=demo, bloqueado en producción). */
 export const walletDemoLines: readonly WalletCompanyLine[] = [
@@ -210,9 +215,70 @@ export const walletDemoLines: readonly WalletCompanyLine[] = [
     fechaLimite: null,
     brandId: "vivca",
   },
+  {
+    lineaId: "demo-line-personalizada",
+    numeroTarjeta: "60412278",
+    empresa: {
+      id: DEMO_BRANDED_COMPANY_ID,
+      codigo: "TRANSANDINOS",
+      nombre: "Transportes Andinos",
+      tipoServicio: "FINANCIAMIENTO",
+      logoUrl: null,
+    },
+    descripcionPlan: "Pago Móvil · 3 cuotas",
+    limite: { bs: 30000, usd: 300 },
+    disponible: { bs: 21800, usd: 218 },
+    usado: { bs: 8200, usd: 82 },
+    estado: "ACTIVA",
+    estadoPago: "AL_DIA",
+    pagoMinimo: { bs: 0, usd: 0 },
+    pagoTotal: { bs: 8200, usd: 82 },
+    fechaLimite: null,
+    brandId: "default",
+  },
 ];
 
+/**
+ * Personalización de demostración (IMOV-664) para ver una empresa con color propio sin
+ * backoffice: sin logo, así que muestra sus iniciales.
+ */
+export const walletDemoBrandings: Readonly<Record<string, ActiveCompanyBranding>> = {
+  [DEMO_BRANDED_COMPANY_ID]: {
+    empresaId: DEMO_BRANDED_COMPANY_ID,
+    name: "Transportes Andinos",
+    color: "#0F766E",
+    initials: "TA",
+    hasLogo: false,
+  },
+};
+
 export const walletDemoSummariesByLine: Readonly<Record<string, NewBusinessHomeData>> = {
+  "demo-line-personalizada": {
+    fullName: "Leonardo Melo",
+    brand: "default",
+    onboardingMaster: null,
+    balance: {
+      available: { bs: "21800.00", usd: "218.00" },
+      totalCredit: { bs: "30000.00", usd: "300.00" },
+      status: "ACTIVE",
+    },
+    debt: {
+      total: { bs: "8200.00", usd: "82.00" },
+    },
+    consumptions: [
+      {
+        consumptionId: "demo-cons-personalizada-1",
+        icon: "shopping-cart",
+        label: "Pago Móvil · Repuestos",
+        amount: { bs: "8200.00", usd: "82.00" },
+        installments: 3,
+        paidInstallments: 1,
+        nextPaymentDate: "2026-12-28",
+        nextPaymentAmount: { bs: "4100.00", usd: "41.00" },
+        status: "UP_TO_DATE",
+      },
+    ],
+  },
   "demo-line-impulsa": {
     fullName: "Leonardo Melo",
     brand: "default",

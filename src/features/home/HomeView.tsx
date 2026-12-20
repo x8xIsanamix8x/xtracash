@@ -13,6 +13,12 @@ import {
   consumeMasterOnboardingPrompt,
 } from "@/features/master-onboarding";
 import { sessionExpiredUrl } from "@/lib/accessNotificationNavigation";
+import {
+  isCompanyId,
+  toActiveCompanyBranding,
+  type ActiveCompanyBranding,
+} from "@/features/branding/contract";
+import { fetchCompanyBranding } from "@/features/branding/services/companyBranding";
 import { getUnreadCount, NotificationsServiceError } from "@/features/notifications/services/notifications";
 import { syncPushSubscription } from "@/features/notifications/push/pushNotifications";
 import { getProfilePersonalInfo, ProfileServiceError } from "@/features/profile/services/profile";
@@ -27,6 +33,7 @@ import { createNewBusinessHomeViewModel } from "./newBusinessViewModel";
 import type { HomeDashboardViewModel, NewBusinessHomeData } from "./newBusinessTypes";
 import { getNewBusinessHomeData, getWalletLines, NewBusinessHomeError } from "./services/newBusinessHome";
 import {
+  walletDemoBrandings,
   walletDemoLines,
   walletDemoSummariesByLine,
   type WalletCompanyLine,
@@ -38,7 +45,7 @@ import type { OnboardingMasterProgress } from "./types";
 
 export function HomeView() {
   const router = useRouter();
-  const { brand, setBrandId } = useBrandTheme();
+  const { brand, company, setBrandId, setCompanyBranding } = useBrandTheme();
   const appTheme = useTheme();
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [showMarketplacePromo, setShowMarketplacePromo] = useState(false);
@@ -55,6 +62,12 @@ export function HomeView() {
   const [walletLines, setWalletLines] = useState<readonly WalletCompanyLine[]>([]);
   const [activeLineId, setActiveLineId] = useState<string | null>(null);
   const [isSwitchingLine, setIsSwitchingLine] = useState(false);
+  const [areLinesResolved, setAreLinesResolved] = useState(false);
+  // IMOV-664: personalización por empresa. Ausente = aún no se sabe (o falló la consulta);
+  // null = la empresa no personalizó nada.
+  const [brandingByCompany, setBrandingByCompany] = useState<
+    ReadonlyMap<string, ActiveCompanyBranding | null>
+  >(() => new Map());
   const summaryCacheRef = useRef<Map<string, NewBusinessHomeData>>(new Map());
   const switchControllerRef = useRef<AbortController | null>(null);
   const isWalletDemoRef = useRef(false);
@@ -173,6 +186,8 @@ export function HomeView() {
           const initialLine = walletDemoLines[walletDemoLines.length - 1];
           const initialData = walletDemoSummariesByLine[initialLine.lineaId];
           setWalletLines(walletDemoLines);
+          setBrandingByCompany(new Map(Object.entries(walletDemoBrandings)));
+          setAreLinesResolved(true);
           setActiveLineId(initialLine.lineaId);
           setBrandId(initialLine.brandId);
           summaryCacheRef.current.set(initialLine.lineaId, initialData);
@@ -195,6 +210,7 @@ export function HomeView() {
           setHomeViewModel(
             createNewBusinessHomeViewModel(newBusinessHomeMocks[mockScenario]),
           );
+          setAreLinesResolved(true);
           setSummaryState("ready");
           setIsSummaryLoaded(true);
         }
@@ -209,6 +225,7 @@ export function HomeView() {
       .then(([lines, defaultData]) => {
         if (controller.signal.aborted) return;
         setWalletLines(lines);
+        setAreLinesResolved(true);
         if (lines.length > 1) {
           const storedId = readActiveLineId();
           const initialLine = (storedId ? lines.find((line) => line.lineaId === storedId) : null) ?? lines[0];
@@ -268,6 +285,57 @@ export function HomeView() {
 
     return () => window.cancelAnimationFrame(animationFrame);
   }, []);
+
+  // Consulta la personalización de cada empresa con línea. Se pide en cada carga del inicio para
+  // que un cambio del backoffice se vea la próxima vez que el cliente abre la app.
+  useEffect(() => {
+    if (isWalletDemoRef.current) return undefined;
+    const namesByCompany = new Map<string, string>();
+    for (const line of walletLines) {
+      if (isCompanyId(line.empresa.id) && line.empresa.id !== line.lineaId) {
+        namesByCompany.set(line.empresa.id, line.empresa.nombre);
+      }
+    }
+    if (namesByCompany.size === 0) return undefined;
+
+    const controller = new AbortController();
+    void Promise.all(
+      [...namesByCompany].map(async ([empresaId, name]) => {
+        const branding = await fetchCompanyBranding(empresaId, controller.signal);
+        return branding ? [empresaId, toActiveCompanyBranding(branding, name)] as const : null;
+      }),
+    ).then((entries) => {
+      if (controller.signal.aborted) return;
+      setBrandingByCompany(new Map(entries.filter((entry) => entry !== null)));
+    });
+    return () => controller.abort();
+  }, [walletLines]);
+
+  const activeCompanyLine = activeLineId
+    ? walletLines.find((line) => line.lineaId === activeLineId) ?? null
+    : walletLines.length === 1 ? walletLines[0] : null;
+  const activeCompanyId = activeCompanyLine?.empresa.id ?? null;
+
+  // Aplica al tema la personalización de la empresa activa. Mientras llega, conserva la guardada
+  // solo si es de la misma empresa, para no parpadear con la marca de otra.
+  useEffect(() => {
+    if (!areLinesResolved) return;
+    const hasCompany = activeCompanyId !== null && isCompanyId(activeCompanyId);
+    if (hasCompany && brandingByCompany.has(activeCompanyId)) {
+      const next = brandingByCompany.get(activeCompanyId) ?? null;
+      if (JSON.stringify(next) !== JSON.stringify(company)) setCompanyBranding(next);
+      return;
+    }
+    if (company && (!hasCompany || company.empresaId !== activeCompanyId)) setCompanyBranding(null);
+  }, [areLinesResolved, activeCompanyId, brandingByCompany, company, setCompanyBranding]);
+
+  const brandedWalletLines = useMemo(
+    () => walletLines.map((line) => ({
+      ...line,
+      branding: brandingByCompany.get(line.empresa.id) ?? null,
+    })),
+    [walletLines, brandingByCompany],
+  );
 
   const canShowGuides = isSummaryLoaded && homeViewModel !== null && masterOnboardingProgress === null;
   // Las tarjetas conservan la paleta de cada empresa, pero el Home multiempresa
@@ -347,7 +415,7 @@ export function HomeView() {
             unreadNotifications={unreadNotifications}
             showMarketplacePromo={showMarketplacePromo}
             viewModel={homeViewModel}
-            walletLines={walletLines}
+            walletLines={brandedWalletLines}
           />
         )}
       </Container>
