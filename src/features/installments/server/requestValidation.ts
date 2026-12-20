@@ -19,7 +19,7 @@ const walletPaymentOptions = new Set<Exclude<PaymentOptionKind, "MONTO">>([
   "TODAS",
 ]);
 
-function isPositiveAmount(value: unknown): value is string {
+export function isPositiveAmount(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const match = amountPattern.exec(value);
   if (!match) return false;

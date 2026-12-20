@@ -31,6 +31,7 @@ import { InstallmentsHeader } from "./components/InstallmentsHeader";
 import { getPillButtonSx, StateCard } from "./components/StateCard";
 import { InstallmentsScreen } from "./components/InstallmentsScreen";
 import { useInstallmentsOverview } from "./InstallmentsProvider";
+import { TotalDebtAction } from "./TotalDebtAction";
 import type { FinancingSchedule } from "./types";
 
 const reducedMotion = {
@@ -116,6 +117,9 @@ export function InstallmentsListView({ variant = "standard", lineaId = null }: R
       <Stack spacing={variant === "marketplace" ? 1.25 : 2.5}>
         <InstallmentsHeader title="Mis Cuotas" variant={variant} />
         {content}
+        {overview.status === "ready" && overview.data.schedules.length > 0 && (
+          <TotalDebtAction lineaId={resolvedLineId} />
+        )}
       </Stack>
     </InstallmentsScreen>
   );
@@ -128,17 +132,17 @@ function InstallmentsCalendarPanel({
 }: Readonly<{ schedules: readonly FinancingSchedule[]; variant: "standard" | "marketplace" }>) {
   const { brand, brandId } = useBrandTheme();
   const actionBlue = variant === "marketplace" ? calendarBlue : brand.color.calendarBlue;
-  const secondaryButton = {
-    minHeight: 50,
-    borderRadius: 99,
-    borderColor: "#E3E3E8",
-    bgcolor: "#F8F8FA",
+  const instructionsButton = {
+    minHeight: 44,
+    borderRadius: 2,
+    border: 0,
+    bgcolor: "transparent",
     color: actionBlue,
-    fontSize: "1rem",
-    fontWeight: 800,
+    fontSize: "0.9375rem",
+    fontWeight: 600,
     textTransform: "none",
-    boxShadow: "0 1px 2px rgba(0,0,0,.14)",
-    "&:hover": { borderColor: "#D5D5DC", bgcolor: "#F4F4F7" },
+    boxShadow: "none",
+    "&:hover": { bgcolor: "action.hover", boxShadow: "none", textDecoration: "underline" },
   } as const;
 
   const [today] = useState(() => getCaracasCalendarDate());
@@ -189,7 +193,7 @@ function InstallmentsCalendarPanel({
             </Button>
           )}
           {summary.instructionsHref && (
-            <Button component={Link} href={summary.instructionsHref} sx={secondaryButton} variant="outlined">
+            <Button component={Link} href={summary.instructionsHref} sx={instructionsButton} variant="text">
               Ver instrucciones de pago
             </Button>
           )}
